@@ -3,9 +3,10 @@
  * escolhido. Violão: o braço. Sanfona: teclado da mão direita e baixos da mão esquerda.
  * No computador são cards na lateral; no celular, uma gaveta embaixo.
  *
- * Sanfona: "Este acorde está errado?" abre o modo de correção, em que quem toca
- * marca os botões dos baixos e as teclas certos. A correção vale para o nome do
- * acorde em todas as músicas (ver correcoesRepository e accordion.ts).
+ * "Este acorde está errado?" abre o modo de correção do instrumento escolhido: na
+ * sanfona, quem toca marca os botões dos baixos e as teclas; no violão, os dedos,
+ * as cordas soltas ou abafadas, a casa inicial e a pestana. Cada correção vale para
+ * o acorde em todas as músicas (ver correcoesRepository, accordion.ts e guitar.ts).
  */
 import { useMemo, useState } from 'react';
 import { useCorrecoes } from '../app/correcoes';
@@ -19,9 +20,9 @@ import {
   type RightHandKey,
 } from '../music/accordion';
 import { chordNotes, describeChord, parseChord, prettySymbol, ptNote } from '../music/chords';
-import { guitarShape } from '../music/guitar';
+import { correctedShape, guitarShapeFor, shapeToCorrection, type GuitarCorrection } from '../music/guitar';
 import { BaixosSanfona, type BotaoBaixo } from './BaixosSanfona';
-import { DiagramaViolao } from './DiagramaViolao';
+import { DiagramaViolao, type EdicaoViolao } from './DiagramaViolao';
 import { midiPtName, TecladoMaoDireita, TecladoRegua } from './TecladoMaoDireita';
 
 interface Props {
@@ -35,7 +36,12 @@ interface Props {
   abrirSinal?: number;
 }
 
-function useChordInfo(symbol: string, basses: BassCount, correcao: AccordionCorrection | null) {
+function useChordInfo(
+  symbol: string,
+  basses: BassCount,
+  correcao: AccordionCorrection | null,
+  correcaoViolao: GuitarCorrection | null,
+) {
   return useMemo(() => {
     const chord = parseChord(symbol);
     if (!chord) return null;
@@ -44,18 +50,22 @@ function useChordInfo(symbol: string, basses: BassCount, correcao: AccordionCorr
       chord,
       description: describeChord(chord),
       notes: chordNotes(chord).map(ptNote),
-      shape: guitarShape(chord),
+      shape: guitarShapeFor(chord, correcaoViolao),
+      violaoCorrigido: correcaoViolao !== null,
       fingering: accordionFingering(chord, basses, correcao),
       keys,
       keyNames: keys.map((k) => ptNote(k.note)),
       extras: keys.filter((k) => k.extra).map((k) => ptNote(k.note)),
     };
-  }, [symbol, basses, correcao]);
+  }, [symbol, basses, correcao, correcaoViolao]);
 }
 
 type Info = NonNullable<ReturnType<typeof useChordInfo>>;
 
-function ViolaoConteudo({ info, symbol }: { info: Info; symbol: string }) {
+function ViolaoConteudo({ info, symbol, edicao }: { info: Info; symbol: string; edicao?: EdicaoViolao | null }) {
+  if (edicao) {
+    return <DiagramaViolao shape={correctedShape(edicao.valor)} symbol={symbol} edicao={edicao} />;
+  }
   if (!info.shape) {
     return (
       <p className="sem-forma">
@@ -161,14 +171,16 @@ function BaixosConteudo({ info, basses, edicao }: { info: Info; basses: BassCoun
 
 /** "Sua versão" + voltar ao automático, ou o botão que abre a correção. */
 function Correcao({
-  info,
+  corrigido,
+  dica,
   editando,
   onAbrir,
   onSalvar,
   onCancelar,
   onVoltar,
 }: {
-  info: Info;
+  corrigido: boolean;
+  dica: string;
   editando: boolean;
   onAbrir: () => void;
   onSalvar: () => void;
@@ -178,9 +190,7 @@ function Correcao({
   if (editando) {
     return (
       <div className="correcao correcao-editando" role="group" aria-label="Corrigir acorde">
-        <p className="correcao-dica">
-          Toque nos botões dos baixos e nas teclas para marcar como você toca este acorde.
-        </p>
+        <p className="correcao-dica">{dica}</p>
         <div className="correcao-acoes">
           <button type="button" className="botao botao-primario" onClick={onSalvar}>
             Salvar minha versão
@@ -192,7 +202,7 @@ function Correcao({
       </div>
     );
   }
-  if (info.fingering.corrigido) {
+  if (corrigido) {
     return (
       <div className="correcao">
         <span className="selo">Sua versão</span>
@@ -238,15 +248,19 @@ function Depois({ next }: { next: string | null }) {
 
 export function PainelAcorde({ symbol, next, basses, instrumento, variant, abrirSinal = 0 }: Props) {
   const correcoes = useCorrecoes();
-  const correcaoSalva = correcoes.doAcorde(symbol);
-  const info = useChordInfo(symbol, basses, correcaoSalva);
+  const correcaoSalva = correcoes.daSanfona(symbol);
+  const correcaoViolao = correcoes.doViolao(symbol);
+  const info = useChordInfo(symbol, basses, correcaoSalva, correcaoViolao);
   const [abaSanfona, setAbaSanfona] = useState<'teclado' | 'baixos'>('teclado');
-  // Modo de correção: começa com o que está na tela e fecha se o acorde mudar.
+  // Modo de correção (um por instrumento): começa com o que está na tela e fecha se
+  // o acorde ou o instrumento mudar.
   const [rascunho, setRascunho] = useState<Rascunho | null>(null);
-  const [simboloEditado, setSimboloEditado] = useState(symbol);
-  if (symbol !== simboloEditado) {
-    setSimboloEditado(symbol);
+  const [rascunhoViolao, setRascunhoViolao] = useState<GuitarCorrection | null>(null);
+  const [editadoEm, setEditadoEm] = useState(`${instrumento}|${symbol}`);
+  if (`${instrumento}|${symbol}` !== editadoEm) {
+    setEditadoEm(`${instrumento}|${symbol}`);
     setRascunho(null);
+    setRascunhoViolao(null);
   }
   // No celular a gaveta começa recolhida (a cifra fica livre) e abre ao tocar num
   // acorde ou dar play. A troca automática de acorde não reabre se a pessoa recolheu.
@@ -289,7 +303,7 @@ export function PainelAcorde({ symbol, next, basses, instrumento, variant, abrir
   const salvarCorrecao = () => {
     if (!rascunho) return;
     const cols = LAYOUTS[basses].columns;
-    void correcoes.salvar(symbol, {
+    void correcoes.salvarSanfona(symbol, {
       baixos: rascunho.baixos.map((b) => ({ row: b.row, note: cols[b.column] })),
       teclas: rascunho.teclas,
     });
@@ -297,12 +311,29 @@ export function PainelAcorde({ symbol, next, basses, instrumento, variant, abrir
   };
   const correcao = (
     <Correcao
-      info={info}
+      corrigido={Boolean(info.fingering.corrigido)}
+      dica="Toque nos botões dos baixos e nas teclas para marcar como você toca este acorde."
       editando={rascunho !== null}
       onAbrir={abrirCorrecao}
       onSalvar={salvarCorrecao}
       onCancelar={() => setRascunho(null)}
-      onVoltar={() => void correcoes.voltarAoAutomatico(symbol)}
+      onVoltar={() => void correcoes.voltarAoAutomatico('sanfona', symbol)}
+    />
+  );
+
+  const edicaoViolao: EdicaoViolao | null = rascunhoViolao && { valor: rascunhoViolao, onChange: setRascunhoViolao };
+  const correcaoDoViolao = (
+    <Correcao
+      corrigido={info.violaoCorrigido}
+      dica="Toque numa casa para pôr ou tirar o dedo, e acima do braço para alternar entre corda solta (○) e não tocar (×)."
+      editando={rascunhoViolao !== null}
+      onAbrir={() => setRascunhoViolao(shapeToCorrection(info.shape))}
+      onSalvar={() => {
+        if (rascunhoViolao) void correcoes.salvarViolao(symbol, rascunhoViolao);
+        setRascunhoViolao(null);
+      }}
+      onCancelar={() => setRascunhoViolao(null)}
+      onVoltar={() => void correcoes.voltarAoAutomatico('violao', symbol)}
     />
   );
 
@@ -359,7 +390,7 @@ export function PainelAcorde({ symbol, next, basses, instrumento, variant, abrir
             )}
             <div className="gaveta-corpo">
               {!sanfona ? (
-                <ViolaoConteudo info={info} symbol={symbol} />
+                <ViolaoConteudo info={info} symbol={symbol} edicao={edicaoViolao ?? undefined} />
               ) : abaSanfona === 'teclado' ? (
                 <TecladoConteudo info={info} resumo edicao={edicao} />
               ) : (
@@ -369,7 +400,7 @@ export function PainelAcorde({ symbol, next, basses, instrumento, variant, abrir
                 </>
               )}
               {sanfona && !edicao && <Avisos info={info} />}
-              {sanfona && correcao}
+              {sanfona ? correcao : correcaoDoViolao}
             </div>
           </>
         )}
@@ -395,13 +426,14 @@ export function PainelAcorde({ symbol, next, basses, instrumento, variant, abrir
             <h3 id="titulo-violao" className="title-3">
               Violão
             </h3>
-            {info.shape && (
+            {info.shape && !edicaoViolao && (
               <span className="card-info">
                 casas {baseFret} a {lastFret}
               </span>
             )}
           </header>
-          <ViolaoConteudo info={info} symbol={symbol} />
+          <ViolaoConteudo info={info} symbol={symbol} edicao={edicaoViolao ?? undefined} />
+          {correcaoDoViolao}
         </section>
       )}
 

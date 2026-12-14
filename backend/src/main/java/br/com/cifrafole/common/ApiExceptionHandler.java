@@ -26,6 +26,11 @@ public class ApiExceptionHandler {
 	@ExceptionHandler(ApiException.class)
 	ResponseEntity<ErroResponse> api(ApiException e) {
 		ResponseEntity<ErroResponse> resposta = erro(e.status(), e.codigo(), e.getMessage());
+		if (e instanceof MuitasTentativasException muitas) {
+			return ResponseEntity.status(e.status())
+					.header("Retry-After", String.valueOf(muitas.esperaSegundos()))
+					.body(resposta.getBody());
+		}
 		if (Erros.NAO_AUTENTICADO.equals(e.codigo())) {
 			// Mesmo cabeçalho que a segurança manda quando o token é recusado.
 			return ResponseEntity.status(e.status()).header("WWW-Authenticate", "Bearer").body(resposta.getBody());

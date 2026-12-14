@@ -19,6 +19,9 @@ spring:
 
 server:
   port: ${PORT:8080}
+  # Atrás do proxy do deploy, o IP do cliente vem do X-Forwarded-For. O Tomcat só aceita
+  # esse cabeçalho vindo de proxies da rede interna, então um cliente não consegue forjar.
+  forward-headers-strategy: native
   error:
     include-stacktrace: never
     include-message: never
@@ -40,3 +43,8 @@ cifrafole:
     secret: ${JWT_SECRET:}
     access-ttl: 15m
     refresh-ttl: 30d
+  # Limite de tentativas no login e no cadastro (cada rota conta à parte). Passou, 429.
+  limite:
+    por-email: 5
+    por-ip: 20
+    janela: 1m

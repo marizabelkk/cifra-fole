@@ -813,6 +813,66 @@ select.campo {
   color: var(--ink);
   font-size: 14px;
 }
+
+/* Corrigir o violão: braço maior, alvos de toque de 44 px */
+.violao-edicao {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.diagrama-violao.is-editando {
+  max-width: none;
+}
+.dv-alvo {
+  fill: transparent;
+  cursor: pointer;
+}
+.dv-alvo:hover {
+  fill: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+.dv-alvo:focus {
+  outline: none;
+}
+.dv-alvo:focus-visible {
+  stroke: var(--focus);
+  stroke-width: 2;
+}
+.violao-edicao-controles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+}
+.violao-casa-inicial {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.violao-casa-numero {
+  min-width: 3ch;
+  text-align: center;
+  font: var(--text-title-3);
+  color: var(--ink);
+}
+.violao-pestana {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+.violao-pestana label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.violao-pestana .campo {
+  min-height: var(--touch);
+}
+.violao-edicao-resumo {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink);
+}
 .sem-forma {
   color: var(--ink-muted);
 }

@@ -81,6 +81,7 @@ Nunca há stack trace nem detalhe interno na resposta.
 | `metodo_nao_permitido` | 405 | Método HTTP errado |
 | `corpo_grande_demais` | 413 | Dados acima do limite |
 | `tipo_nao_suportado` | 415 | Corpo que não é `application/json` |
+| `muitas_tentativas` | 429 | Passou do limite de tentativas de login ou cadastro (vem com `Retry-After`) |
 | `erro_interno` | 500 | Erro inesperado (fica no log do servidor) |
 
 ## Modelo de dados
@@ -91,11 +92,11 @@ Nunca há stack trace nem detalhe interno na resposta.
 | `musica`            | id, usuario_id, titulo, artista, estilo, tom_original, transposicao, texto_cifra, youtube_id, favorita, criado_em, atualizado_em, aberta_em, origem_id |
 | `repertorio`        | id, usuario_id, nome, criado_em |
 | `repertorio_musica` | repertorio_id, musica_id, posicao, tom |
-| `correcao_acorde`   | usuario_id, simbolo, baixos, teclas, atualizada_em |
+| `correcao_acorde`   | usuario_id, instrumento (`violao` ou `sanfona`), simbolo, dados (JSONB), atualizada_em; único por (usuario_id, instrumento, simbolo) |
 | `acorde_sabido`     | usuario_id, simbolo |
 | `configuracao`      | usuario_id, instrumento, baixos, tema, tamanho da letra, acompanhar, velocidade |
 
-Só `usuario` existe por enquanto; as outras entram nas etapas 2 a 4.
+Por enquanto existem `usuario` e `refresh_token` (login, etapa 2); as outras entram nas etapas 3 e 4.
 
 - `youtube_id` é `VARCHAR(11) NULL`: só o ID do vídeo (o front já extrai e valida o link).
   O JSON usa `youtubeId`, igual ao localStorage.
@@ -105,9 +106,29 @@ Só `usuario` existe por enquanto; as outras entram nas etapas 2 a 4.
   duplicar músicas.
 - Sanfona: só 80 baixos. O campo `baixos` das configurações só aceita `80`.
 
+### Correções de acordes: violão e sanfona separados
+
+Cada usuário pode ter uma correção por acorde **e por instrumento**: corrigir o Am7 no violão
+não muda o Am7 da sanfona. A tabela `correcao_acorde` tem a coluna
+`instrumento VARCHAR(7) NOT NULL CHECK (instrumento IN ('violao', 'sanfona'))` e
+`UNIQUE (usuario_id, instrumento, simbolo)`. O `simbolo` é o nome do acorde já normalizado
+pelo front (♯/♭ viram #/b, sem espaços: `Am7`, `F#m`, `F7M/C`). O desenho da correção vai em
+`dados` (JSONB), que o back só valida pelo formato, sem interpretar:
+
+- **Sanfona**: `{"baixos": [{"row": "baixo", "note": "A"}, …], "teclas": [57, 60, 64]}`.
+- **Violão**: `{"cordas": [-1, 0, 2, 2, 1, 3], "casaInicial": 1, "pestana": null}`.
+  `cordas` tem 6 posições, da 6ª corda (Mi grave) para a 1ª (Mi agudo): `-1` = não tocar,
+  `0` = solta, `1..24` = casa apertada. `casaInicial` vai de 1 a 12 (primeira casa do
+  desenho, que mostra 5 casas). `pestana` é `null` ou `{"casa": 5, "daCorda": 0, "ateCorda": 5}`,
+  com as cordas contadas como em `cordas` (0 = Mi grave, 5 = Mi agudo) e `daCorda < ateCorda`.
+
+No localStorage do front, as correções antigas (de antes do violão, só da sanfona) são
+migradas na primeira leitura para `instrumento: "sanfona"`, sem perder nada; o
+`/api/importar` recebe já no formato novo.
+
 ### Teclas das correções: números MIDI
 
-As teclas da mão direita de uma correção são guardadas como **números MIDI** (0 a 127),
+As teclas da mão direita de uma correção da sanfona são guardadas como **números MIDI** (0 a 127),
 exatamente como o front guarda no localStorage (`teclas: number[]`). A convenção de nomes é
 a mesma do front (`music/keyboard.ts`):
 
@@ -137,7 +158,8 @@ Os botões dos baixos são guardados como no front: fileira (`contrabaixo`, `bai
 | POST | `/api/musicas` | Cria música | 3 |
 | GET / PUT / DELETE | `/api/musicas/{id}` | Busca, atualiza, apaga | 3 |
 | GET, POST, PUT, DELETE | `/api/repertorios`, `/api/repertorios/{id}` | Repertórios e a ordem das músicas | 3 |
-| GET / PUT / DELETE | `/api/correcoes`, `/api/correcoes/{simbolo}` | Correções de acordes da sanfona | 4 |
+| GET | `/api/correcoes` | Todas as correções do usuário (violão e sanfona) | 4 |
+| GET / PUT / DELETE | `/api/correcoes/{instrumento}?simbolo=` | Correção de um acorde (`instrumento` = `violao` ou `sanfona`; o símbolo vai na query porque pode ter `/` e `#`, como em `F7M/C` e `F#m`) | 4 |
 | GET / PUT / DELETE | `/api/acordes-sabidos`, `/api/acordes-sabidos/{simbolo}` | Aba Acordes ("Já sei") | 4 |
 | GET / PUT | `/api/configuracoes` | Preferências | 4 |
 | POST | `/api/importar` | Recebe de uma vez o que está no localStorage, sem duplicar | 4 |
@@ -182,6 +204,14 @@ POST /api/auth/login   {"email": "...", "senha": "..."}
 - E-mail sem espaços nas pontas e em minúsculas; senha de 8 a 72 caracteres e no máximo
   72 bytes (limite do BCrypt).
 - Tokens vencidos são apagados uma vez por dia.
+- **Limite de tentativas** em `/api/auth/login` e `/api/auth/cadastro`: 5 por e-mail e 20
+  por IP a cada minuto (janela deslizante), cada rota contando à parte. Passou, a resposta é
+  `429 {"codigo": "muitas_tentativas", "mensagem": "..."}` com o cabeçalho `Retry-After`
+  (segundos). Tentativas recusadas não contam, e pedidos com dados inválidos (400) também
+  não. Fica em memória (`LimiteTentativas`), o que basta para uma instância só; os valores
+  estão em `cifrafole.limite` no `application.yml`. Atrás do proxy do deploy, o IP vem do
+  `X-Forwarded-For` (`server.forward-headers-strategy: native`, que só aceita esse cabeçalho
+  vindo de proxies da rede interna).
 
 | Código | HTTP | Quando |
 | ------ | ---- | ------ |
@@ -195,4 +225,5 @@ Senhas com BCrypt, JWT de validade curta com refresh token rotativo, HTTPS, CORS
 domínio do front, API sem sessão nem cookies, contêiner sem root, e cada usuário só acessa
 os próprios dados. Testes automatizados (`SegurancaTokenTest`) cobrem: token de outra chave,
 adulterado (troca do usuário), sem assinatura (`alg: none`), vencido, de outro emissor, de
-conta apagada, e refresh token usado como access token.
+conta apagada, e refresh token usado como access token. Login e cadastro têm limite de
+tentativas por e-mail e por IP (`LimiteTentativasTest`, `LimiteTentativasApiTest`).

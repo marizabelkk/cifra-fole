@@ -9,7 +9,7 @@ import { useCorrecoes } from '../app/correcoes';
 import type { Instrumento } from '../app/settings';
 import { accordionFingering, rightHandKeys, type BassCount } from '../music/accordion';
 import { chordNotes, describeChord, parseChord, prettySymbol, ptNote } from '../music/chords';
-import { guitarShape } from '../music/guitar';
+import { guitarShapeFor } from '../music/guitar';
 import type { AcordeDasMusicas } from '../music/meusAcordes';
 import { DiagramaViolao } from './DiagramaViolao';
 import { Icon } from './Icon';
@@ -23,11 +23,11 @@ export function nomeDoCard(acorde: AcordeDasMusicas): string {
 }
 
 /**
- * Nome usado para o desenho e para o painel: o que tem correção salva, se algum
- * tiver (as correções são guardadas por nome); senão o mais usado.
+ * Nome usado para o desenho e para o painel: o que tem correção salva no instrumento
+ * escolhido, se algum tiver; senão o mais usado.
  */
-export function simboloDoCard(acorde: AcordeDasMusicas, doAcorde: (simbolo: string) => unknown): string {
-  return acorde.nomes.find((n) => doAcorde(n) !== null) ?? acorde.nomes[0];
+export function simboloDoCard(acorde: AcordeDasMusicas, correcaoDe: (simbolo: string) => unknown): string {
+  return acorde.nomes.find((n) => correcaoDe(n) !== null) ?? acorde.nomes[0];
 }
 
 interface Props {
@@ -40,9 +40,11 @@ interface Props {
 }
 
 export function CardAcorde({ acorde, instrumento, basses, sabido, onAlternarSabido, onAbrir }: Props) {
-  const { doAcorde } = useCorrecoes();
-  const simbolo = simboloDoCard(acorde, doAcorde);
-  const correcao = doAcorde(simbolo);
+  const { daSanfona, doViolao } = useCorrecoes();
+  const busca = instrumento === 'violao' ? doViolao : daSanfona;
+  const simbolo = simboloDoCard(acorde, busca);
+  const correcao = daSanfona(simbolo);
+  const correcaoViolao = doViolao(simbolo);
   const info = useMemo(() => {
     const chord = parseChord(simbolo);
     if (!chord) return null;
@@ -50,12 +52,12 @@ export function CardAcorde({ acorde, instrumento, basses, sabido, onAlternarSabi
     return {
       descricao: describeChord(chord),
       notas: chordNotes(chord).map(ptNote),
-      shape: guitarShape(chord),
+      shape: guitarShapeFor(chord, correcaoViolao),
       baixos: accordionFingering(chord, basses, correcao).description,
       keys,
       teclas: keys.map((k) => ptNote(k.note)),
     };
-  }, [simbolo, basses, correcao]);
+  }, [simbolo, basses, correcao, correcaoViolao]);
 
   const nome = nomeDoCard(acorde);
   const total = acorde.musicas.length;

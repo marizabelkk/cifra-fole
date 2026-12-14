@@ -12,6 +12,7 @@ public final class Erros {
 	public static final String METODO_NAO_PERMITIDO = "metodo_nao_permitido";
 	public static final String TIPO_NAO_SUPORTADO = "tipo_nao_suportado";
 	public static final String CORPO_GRANDE_DEMAIS = "corpo_grande_demais";
+	public static final String MUITAS_TENTATIVAS = "muitas_tentativas";
 	public static final String ERRO_INTERNO = "erro_interno";
 
 	private Erros() {

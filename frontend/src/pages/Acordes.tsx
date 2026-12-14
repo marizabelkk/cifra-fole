@@ -29,7 +29,7 @@ const FILTROS: { v: FiltroAcordes; t: string }[] = [
 
 export function Acordes() {
   const { instrumento, setInstrumento, basses } = useSettings();
-  const { doAcorde } = useCorrecoes();
+  const { daSanfona, doViolao } = useCorrecoes();
   const [songs, setSongs] = useState<Song[] | null>(null);
   const [sabidos, setSabidos] = useState<ReadonlySet<string>>(new Set());
   const [filtro, setFiltro] = useState<FiltroAcordes>('aprender');
@@ -66,7 +66,7 @@ export function Acordes() {
     }
   };
 
-  const simboloDe = (a: AcordeDasMusicas) => simboloDoCard(a, doAcorde);
+  const simboloDe = (a: AcordeDasMusicas) => simboloDoCard(a, instrumento === 'violao' ? doViolao : daSanfona);
   const fechar = useCallback(() => setAberto(null), []);
 
   if (songs === null) return <div className="pagina" aria-busy="true" />;

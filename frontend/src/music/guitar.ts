@@ -238,3 +238,126 @@ export function guitarShape(chord: Chord): GuitarShape | null {
 export function fretsToText(frets: Frets): string {
   return frets.map((f) => (f === null ? 'x' : String(f))).join(' ');
 }
+
+/* ------------------------------------------------------------------ */
+/* Correção do violão ("Este acorde está errado?")                     */
+/* ------------------------------------------------------------------ */
+
+/** Quantas casas o diagrama mostra (e o modo de correção deixa editar). */
+export const JANELA_CASAS = 5;
+export const CASA_INICIAL_MAX = 12;
+/** Marcação de "não tocar" no formato salvo. */
+export const NAO_TOCAR = -1;
+
+/**
+ * Correção salva por quem toca, no formato guardado (localStorage e API):
+ * - `cordas`: 6 valores, da 6ª corda (Mi grave) para a 1ª (Mi agudo):
+ *   -1 = não tocar, 0 = solta, n = casa n.
+ * - `casaInicial`: primeira casa do desenho (1 a 12).
+ * - `pestana`: casa e cordas que ela cobre, como índices de `cordas`
+ *   (0 = 6ª corda, Mi grave; 5 = 1ª corda, Mi agudo), com daCorda ≤ ateCorda.
+ */
+export interface GuitarCorrection {
+  cordas: number[];
+  casaInicial: number;
+  pestana: { casa: number; daCorda: number; ateCorda: number } | null;
+}
+
+const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(n)));
+
+/**
+ * Deixa a correção coerente: 6 cordas válidas, casa inicial de 1 a 12, dedos e pestana
+ * dentro da janela, e cordas debaixo da pestana pelo menos na casa dela (uma corda
+ * debaixo da pestana não fica solta). "Não tocar" debaixo da pestana continua valendo.
+ */
+export function normalizeGuitarCorrection(c: GuitarCorrection): GuitarCorrection {
+  const casaInicial = clamp(c.casaInicial || 1, 1, CASA_INICIAL_MAX);
+  const ultima = casaInicial + JANELA_CASAS - 1;
+  const cordas = Array.from({ length: 6 }, (_, s) => {
+    const v = c.cordas[s];
+    if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) return NAO_TOCAR;
+    if (v === 0) return 0;
+    return v >= casaInicial && v <= ultima ? Math.round(v) : 0;
+  });
+  let pestana = c.pestana;
+  if (pestana) {
+    const casa = Math.round(pestana.casa);
+    const a = clamp(Math.min(pestana.daCorda, pestana.ateCorda), 0, 5);
+    const b = clamp(Math.max(pestana.daCorda, pestana.ateCorda), 0, 5);
+    if (casa < casaInicial || casa > ultima || a === b) pestana = null;
+    else {
+      pestana = { casa, daCorda: a, ateCorda: b };
+      for (let s = a; s <= b; s++) if (cordas[s] !== NAO_TOCAR && cordas[s] < casa) cordas[s] = casa;
+    }
+  }
+  return { cordas, casaInicial, pestana };
+}
+
+/** Forma do diagrama a partir de uma correção. */
+export function correctedShape(c: GuitarCorrection): GuitarShape {
+  const n = normalizeGuitarCorrection(c);
+  return {
+    frets: n.cordas.map((v) => (v === NAO_TOCAR ? null : v)),
+    baseFret: n.casaInicial,
+    barre: n.pestana && { fret: n.pestana.casa, from: n.pestana.daCorda, to: n.pestana.ateCorda },
+  };
+}
+
+/** Ponto de partida do modo de correção: a forma que está na tela (ou cordas soltas, se não houver). */
+export function shapeToCorrection(shape: GuitarShape | null): GuitarCorrection {
+  if (!shape) return { cordas: [0, 0, 0, 0, 0, 0], casaInicial: 1, pestana: null };
+  // A janela tem 5 casas: se a forma for mais aberta, começa mais acima para caber o dedo mais alto.
+  const casaInicial = Math.max(shape.baseFret, maxFret(shape.frets) - JANELA_CASAS + 1);
+  return normalizeGuitarCorrection({
+    cordas: shape.frets.map((f) => (f === null ? NAO_TOCAR : f)),
+    casaInicial,
+    pestana: shape.barre && { casa: shape.barre.fret, daCorda: shape.barre.from, ateCorda: shape.barre.to },
+  });
+}
+
+/** A forma do violão do acorde: a correção de quem toca, se houver; senão a automática. */
+export function guitarShapeFor(chord: Chord, correcao?: GuitarCorrection | null): GuitarShape | null {
+  return correcao ? correctedShape(correcao) : guitarShape(chord);
+}
+
+/** Tocar numa casa: põe o dedo ali (só um por corda) ou tira, se já estava (a corda fica solta). */
+export function alternarCasa(c: GuitarCorrection, corda: number, casa: number): GuitarCorrection {
+  const cordas = [...c.cordas];
+  cordas[corda] = cordas[corda] === casa ? 0 : casa;
+  return normalizeGuitarCorrection({ ...c, cordas });
+}
+
+/** Tocar acima do braço: dedo ou não tocar → solta; solta → não tocar. */
+export function alternarSoltaOuAbafada(c: GuitarCorrection, corda: number): GuitarCorrection {
+  const cordas = [...c.cordas];
+  cordas[corda] = cordas[corda] === 0 ? NAO_TOCAR : 0;
+  let pestana = c.pestana;
+  // Corda solta não pode ficar debaixo da pestana: a pestana encolhe até a corda vizinha.
+  if (pestana && cordas[corda] === 0 && corda >= pestana.daCorda && corda <= pestana.ateCorda) {
+    pestana = corda === pestana.daCorda ? { ...pestana, daCorda: corda + 1 } : { ...pestana, ateCorda: corda - 1 };
+  }
+  return normalizeGuitarCorrection({ ...c, cordas, pestana });
+}
+
+/** ↑ ↓: muda a primeira casa do desenho. Dedos e pestana que saírem da janela são tirados. */
+export function moverCasaInicial(c: GuitarCorrection, delta: number): GuitarCorrection {
+  return normalizeGuitarCorrection({ ...c, casaInicial: clamp(c.casaInicial + delta, 1, CASA_INICIAL_MAX) });
+}
+
+/** Liga, ajusta ou tira a pestana (null). */
+export function definirPestana(c: GuitarCorrection, pestana: GuitarCorrection['pestana']): GuitarCorrection {
+  return normalizeGuitarCorrection({ ...c, pestana });
+}
+
+/** Pestana sugerida ao ligar a opção: na casa inicial, da corda mais grave tocada até a 1ª. */
+export function pestanaPadrao(c: GuitarCorrection): NonNullable<GuitarCorrection['pestana']> {
+  const primeira = c.cordas.findIndex((v) => v !== NAO_TOCAR);
+  const daCorda = primeira >= 0 && primeira < 5 ? primeira : 0;
+  return { casa: c.casaInicial, daCorda, ateCorda: 5 };
+}
+
+/** "6ª corda (Mi grave)", "1ª corda (Mi agudo)", "3ª corda (Sol)". */
+export function nomeDaCorda(indice: number): string {
+  const nomes = ['Mi grave', 'Lá', 'Ré', 'Sol', 'Si', 'Mi agudo'];
+  return `${6 - indice}ª corda (${nomes[indice]})`;
+}
