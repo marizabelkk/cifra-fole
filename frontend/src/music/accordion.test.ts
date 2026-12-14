@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { parseChord, ptNote } from './chords';
-import { accordionFingering, LAYOUTS, type BassCount } from './accordion';
+import { accordionFingering, LAYOUTS, type BassCount, type Row } from './accordion';
 
 interface Expected {
   baixo: string;
@@ -19,7 +19,7 @@ function play(symbol: string, basses: BassCount = 80) {
     f,
     baixo: f.bass ? ptNote(f.bass.columnNote) : '',
     botao: f.buttons[0]
-      ? `${ptNote(f.buttons[0].columnNote)} ${{ maior: 'maior', menor: 'menor', setima: 'com sétima' }[f.buttons[0].row]}`
+      ? `${ptNote(f.buttons[0].columnNote)} ${({ maior: 'maior', menor: 'menor', setima: 'com sétima' } as Record<Row, string>)[f.buttons[0].row]}`
       : null,
     maoDireita: f.rightHand.map(ptNote),
   };
