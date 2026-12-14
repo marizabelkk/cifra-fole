@@ -54,6 +54,11 @@ public class ApiExceptionHandler {
 
 	@ExceptionHandler(HttpMessageNotReadableException.class)
 	ResponseEntity<ErroResponse> jsonInvalido(HttpMessageNotReadableException e) {
+		for (Throwable t = e; t != null; t = t.getCause()) {
+			if (t instanceof LimiteCorpoFilter.CorpoGrandeDemaisException) {
+				return erro(HttpStatus.CONTENT_TOO_LARGE, Erros.CORPO_GRANDE_DEMAIS, LimiteCorpoFilter.MENSAGEM);
+			}
+		}
 		return erro(HttpStatus.BAD_REQUEST, Erros.JSON_INVALIDO, "O corpo da requisição não é um JSON válido.");
 	}
 

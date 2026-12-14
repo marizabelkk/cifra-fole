@@ -48,14 +48,15 @@ public abstract class IntegrationTest {
 				JsonPath.read(corpo, "$.token"), JsonPath.read(corpo, "$.refreshToken"));
 	}
 
-	/** JSON simples a partir de pares chave/valor de texto (escapa aspas e barras). */
+	/** JSON simples a partir de pares chave/valor de texto (escapa aspas, barras e quebras de linha). */
 	protected static String json(String... chavesEValores) {
 		StringBuilder sb = new StringBuilder("{");
 		for (int i = 0; i < chavesEValores.length; i += 2) {
 			if (i > 0) sb.append(',');
 			sb.append('"').append(chavesEValores[i]).append("\":");
 			String v = chavesEValores[i + 1];
-			sb.append(v == null ? "null" : '"' + v.replace("\\", "\\\\").replace("\"", "\\\"") + '"');
+			sb.append(v == null ? "null" : '"' + v.replace("\\", "\\\\").replace("\"", "\\\"")
+					.replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t") + '"');
 		}
 		return sb.append('}').toString();
 	}

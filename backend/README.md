@@ -57,8 +57,8 @@ src/main/java/br/com/cifrafole/
   common/   formato de erro {codigo, mensagem}, tratamento de exceções
   auth/     cadastro, login, renovação e saída (JWT + refresh token)
   usuario/  conta, GET /api/eu, id do usuário logado
-  song/     músicas                                         (etapa 3)
-  setlist/  repertórios                                     (etapa 3)
+  musica/   músicas                                         (etapa 3)
+  repertorio/ repertórios                                   (etapa 3)
   ...       correções, acordes sabidos, configurações,
             importação                                      (etapa 4)
   ocr/      OcrController, GeminiClient                     (fase 3)
@@ -79,7 +79,7 @@ Nunca há stack trace nem detalhe interno na resposta.
 | `acesso_negado` | 403 | Sem permissão |
 | `nao_encontrado` | 404 | Não existe **ou é de outro usuário** (a API não confirma que existe) |
 | `metodo_nao_permitido` | 405 | Método HTTP errado |
-| `corpo_grande_demais` | 413 | Dados acima do limite |
+| `corpo_grande_demais` | 413 | Corpo da requisição acima de 512 KB |
 | `tipo_nao_suportado` | 415 | Corpo que não é `application/json` |
 | `muitas_tentativas` | 429 | Passou do limite de tentativas de login ou cadastro (vem com `Retry-After`) |
 | `erro_interno` | 500 | Erro inesperado (fica no log do servidor) |
@@ -96,7 +96,7 @@ Nunca há stack trace nem detalhe interno na resposta.
 | `acorde_sabido`     | usuario_id, simbolo |
 | `configuracao`      | usuario_id, instrumento, baixos, tema, tamanho da letra, acompanhar, velocidade |
 
-Por enquanto existem `usuario` e `refresh_token` (login, etapa 2); as outras entram nas etapas 3 e 4.
+Já existem `usuario` e `refresh_token` (etapa 2), `musica`, `repertorio` e `repertorio_musica` (etapa 3); as outras entram na etapa 4.
 
 - `youtube_id` é `VARCHAR(11) NULL`: só o ID do vídeo (o front já extrai e valida o link).
   O JSON usa `youtubeId`, igual ao localStorage.
@@ -154,16 +154,62 @@ Os botões dos baixos são guardados como no front: fileira (`contrabaixo`, `bai
 | POST | `/api/auth/renovar` | Troca o refresh token por um novo par | 2 ✓ |
 | POST | `/api/auth/sair` | Revoga a sessão do refresh token (204) | 2 ✓ |
 | GET | `/api/eu` | Dados da conta logada | 2 ✓ |
-| GET | `/api/musicas?busca=&estilo=` | Lista as músicas do usuário | 3 |
-| POST | `/api/musicas` | Cria música | 3 |
-| GET / PUT / DELETE | `/api/musicas/{id}` | Busca, atualiza, apaga | 3 |
-| GET, POST, PUT, DELETE | `/api/repertorios`, `/api/repertorios/{id}` | Repertórios e a ordem das músicas | 3 |
+| GET | `/api/musicas?busca=&estilo=` | Lista as músicas do usuário | 3 ✓ |
+| POST | `/api/musicas` | Cria música (201) | 3 ✓ |
+| GET / PUT / DELETE | `/api/musicas/{id}` | Busca, altera (parcial), apaga (204) | 3 ✓ |
+| GET, POST, PUT, DELETE | `/api/repertorios`, `/api/repertorios/{id}` | Repertórios e a ordem das músicas | 3 ✓ |
 | GET | `/api/correcoes` | Todas as correções do usuário (violão e sanfona) | 4 |
 | GET / PUT / DELETE | `/api/correcoes/{instrumento}?simbolo=` | Correção de um acorde (`instrumento` = `violao` ou `sanfona`; o símbolo vai na query porque pode ter `/` e `#`, como em `F7M/C` e `F#m`) | 4 |
 | GET / PUT / DELETE | `/api/acordes-sabidos`, `/api/acordes-sabidos/{simbolo}` | Aba Acordes ("Já sei") | 4 |
 | GET / PUT | `/api/configuracoes` | Preferências | 4 |
 | POST | `/api/importar` | Recebe de uma vez o que está no localStorage, sem duplicar | 4 |
 | POST | `/api/ocr` | Imagem → texto da cifra | fase 3 |
+
+## Músicas e repertórios
+
+```
+POST /api/musicas   {"titulo": "...", "artista": "...", "estilo": "Forró", "tom": "C",
+                     "texto": "<cifra>", "youtubeId": "dQw4w9WgXcQ", "favorita": false,
+                     "transposicao": 0, "abertaEm": null}
+→ 201 {"id": "...", ...os mesmos campos..., "criadoEm": "...", "atualizadoEm": "..."}
+```
+
+- O JSON usa os mesmos nomes do `Song` do front. Só `titulo` e `texto` são obrigatórios;
+  `artista`, `estilo` e `tom` que faltarem viram texto vazio.
+- Limites: `titulo` e `artista` até 200 caracteres, `estilo` até 50, `tom` até 8,
+  `texto` até **50 KB em bytes UTF-8**, `youtubeId` só o ID de 11 caracteres (ou nulo),
+  `transposicao` de −11 a 11. O corpo de qualquer requisição tem no máximo **512 KB**
+  (`413 corpo_grande_demais`), com ou sem `Content-Length`.
+- `GET /api/musicas` lista da aberta ou editada mais recentemente para a mais antiga
+  (`abertaEm`, ou `atualizadoEm` se nunca foi aberta), como no front. `busca` procura no
+  título e no artista sem diferenciar maiúsculas nem acentos; `estilo` filtra pelo estilo.
+- `PUT /api/musicas/{id}` é **parcial**, como o `atualizar` do front: só muda o que vier
+  no JSON, e `"youtubeId": null` tira o vídeo. `atualizadoEm` só muda quando vem algum
+  campo de conteúdo (`titulo`, `artista`, `estilo`, `tom`, `texto`, `youtubeId`); marcar
+  favorita, transpor ou abrir não contam como edição.
+- O texto da cifra é guardado como veio (o front já tira os caracteres invisíveis).
+
+```
+POST /api/repertorios   {"nome": "Festa junina",
+                         "musicas": [{"musicaId": "...", "tom": "D"}, {"musicaId": "..."}]}
+→ 201 {"id": "...", "nome": "...", "criadoEm": "...", "atualizadoEm": "...",
+       "musicas": [{"musicaId": "...", "tom": "D"}, {"musicaId": "...", "tom": null}]}
+```
+
+- `musicas` vem na ordem do show. A mesma música pode aparecer mais de uma vez. O `tom` de
+  cada item é texto livre (até 8 caracteres) ou nulo para tocar no tom da música; o back
+  não interpreta.
+- `PUT /api/repertorios/{id}` troca o nome e a **lista inteira**. No PUT, `musicas` é
+  obrigatório (para uma troca de nome não apagar a lista); no POST pode faltar.
+- Até 500 músicas por repertório. Só entram músicas do próprio usuário: uma música que não
+  existe ou é de outra pessoa dá `400 dados_invalidos`, com a mesma mensagem nos dois casos.
+- Apagar uma música a tira de todos os repertórios. A lista é ordenada por nome.
+
+### Isolamento entre usuários
+
+Toda consulta filtra pelo id do usuário do token. Música ou repertório de outra pessoa
+responde exatamente como um id que não existe (`404 nao_encontrado`). `IsolamentoTest`
+cobre: listas, busca, ler, alterar, apagar e usar a música de outra pessoa num repertório.
 
 ## Como o front se liga
 
