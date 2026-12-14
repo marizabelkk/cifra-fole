@@ -1,0 +1,37 @@
+# Configuração do CifraFole. Segredos e endereços vêm de variáveis de ambiente
+# (ver .env.example). Em desenvolvimento, um arquivo .env nesta pasta é lido também.
+spring:
+  application:
+    name: cifrafole
+  config:
+    import: optional:file:.env[.properties]
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/cifrafole}
+    username: ${DATABASE_USER:cifrafole}
+    password: ${DATABASE_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+server:
+  port: ${PORT:8080}
+  error:
+    include-stacktrace: never
+    include-message: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+cifrafole:
+  # Domínio(s) do front, separados por vírgula. Só eles podem chamar a API pelo navegador.
+  cors-origins: ${CORS_ORIGIN:http://localhost:5173}

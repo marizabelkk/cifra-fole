@@ -1,0 +1,23 @@
+# Banco local para desenvolvimento. Lê DATABASE_USER e DATABASE_PASSWORD do .env desta pasta.
+#   cp .env.example .env   (e troque a senha)
+#   docker compose up -d
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: cifrafole
+      POSTGRES_USER: ${DATABASE_USER:-cifrafole}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Defina DATABASE_PASSWORD no arquivo .env}
+    ports:
+      # Só nesta máquina, não na rede.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - dados:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d cifrafole"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  dados:

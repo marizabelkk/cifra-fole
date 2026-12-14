@@ -14,7 +14,7 @@ src/
     parser.ts      seções, linhas de acordes (com coluna) e letra
     transpose.ts   transposição e tom provável (Tonal.js)
     guitar.ts      formas do violão (tabela + pestanas móveis)
-    accordion.ts   REGRAS DA SANFONA (Stradella 80/120 baixos) — para revisão de quem toca
+    accordion.ts   REGRAS DA SANFONA (Stradella, só 80 baixos) — para revisão de quem toca
     __fixtures__/  cifras reais usadas nos testes
   storage/     songRepository (localStorage na fase 1; API na fase 2) e a música de exemplo
   theme/       tokens.css (design system, claro/escuro) e app.css

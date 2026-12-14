@@ -6,8 +6,8 @@ Documentação completa em `docs/`: arquitetura e requisitos, telas de exemplo e
 
 ## Fases
 
-1. **Fase 1 (atual): só front-end.** Colar cifra, ver acordes de violão e sanfona, transpor e salvar no localStorage.
-2. **Fase 2: back-end.** Java 21 + Spring Boot 3 + PostgreSQL + JWT. Login e músicas na nuvem.
+1. **Fase 1 (pronta): só front-end.** Colar cifra, ver acordes de violão e sanfona, transpor e salvar no localStorage.
+2. **Fase 2 (atual): back-end.** Java 21 + Spring Boot 4 + PostgreSQL + JWT. Login e músicas na nuvem.
 3. **Fase 3: IA.** Print ou foto da cifra vira texto via Gemini, chamado só pelo back-end.
 
 Não adiante trabalho de fases futuras sem eu pedir.
@@ -15,7 +15,7 @@ Não adiante trabalho de fases futuras sem eu pedir.
 ## Stack
 
 - Front: React 18 + Vite + TypeScript + React Router + Tonal.js + Vitest + Testing Library. Deploy na Vercel.
-- Back (fase 2): Spring Boot, Spring Data JPA, Flyway, Spring Security com JWT, PostgreSQL.
+- Back (fase 2): Spring Boot 4 (a linha 3 parou de receber correções em jun/2026), Spring Data JPA, Flyway, Spring Security com JWT, PostgreSQL.
 - Diagramas em SVG feito à mão, sem imagens prontas.
 
 ## Regras de arquitetura
