@@ -20,10 +20,10 @@ Precisa de Docker e do JDK 21 (ex.: `winget install EclipseAdoptium.Temurin.21.J
 
 ```bash
 cd backend
-cp .env.example .env        # troque DATABASE_PASSWORD
+cp .env.example .env        # troque DATABASE_PASSWORD e JWT_SECRET
 docker compose up -d        # PostgreSQL em localhost:5432
-./mvnw spring-boot:run      # API em http://localhost:8080
-curl http://localhost:8080/actuator/health   # {"status":"UP",...}
+./mvnw spring-boot:run      # API em http://localhost:18080 (PORT do .env)
+curl http://localhost:18080/actuator/health   # {"status":"UP",...}
 ```
 
 O `.env` desta pasta é lido pelo Docker Compose e pela API. Ele nunca vai para o repositório.
@@ -55,7 +55,8 @@ docker build -t cifrafole-api .
 src/main/java/br/com/cifrafole/
   config/   segurança, CORS, JWT
   common/   formato de erro {codigo, mensagem}, tratamento de exceções
-  auth/     cadastro, login, renovação do token            (etapa 2)
+  auth/     cadastro, login, renovação e saída (JWT + refresh token)
+  usuario/  conta, GET /api/eu, id do usuário logado
   song/     músicas                                         (etapa 3)
   setlist/  repertórios                                     (etapa 3)
   ...       correções, acordes sabidos, configurações,
@@ -127,10 +128,11 @@ Os botões dos baixos são guardados como no front: fileira (`contrabaixo`, `bai
 | Método | Caminho | O que faz | Etapa |
 | ------ | ------- | --------- | ----- |
 | GET | `/actuator/health` | Health check (público) | 1 ✓ |
-| POST | `/api/auth/cadastro` | Cria conta | 2 |
-| POST | `/api/auth/login` | Devolve access token (JWT) + refresh token | 2 |
-| POST | `/api/auth/renovar` | Troca o refresh token por um novo par | 2 |
-| POST | `/api/auth/sair` | Revoga o refresh token | 2 |
+| POST | `/api/auth/cadastro` | Cria conta e já devolve os tokens (201) | 2 ✓ |
+| POST | `/api/auth/login` | Devolve access token (JWT) + refresh token | 2 ✓ |
+| POST | `/api/auth/renovar` | Troca o refresh token por um novo par | 2 ✓ |
+| POST | `/api/auth/sair` | Revoga a sessão do refresh token (204) | 2 ✓ |
+| GET | `/api/eu` | Dados da conta logada | 2 ✓ |
 | GET | `/api/musicas?busca=&estilo=` | Lista as músicas do usuário | 3 |
 | POST | `/api/musicas` | Cria música | 3 |
 | GET / PUT / DELETE | `/api/musicas/{id}` | Busca, atualiza, apaga | 3 |
@@ -152,11 +154,45 @@ localStorage. As telas não mudam.
 
 Listadas em `.env.example`: `DATABASE_URL` (formato JDBC), `DATABASE_USER`,
 `DATABASE_PASSWORD`, `CORS_ORIGIN` (um ou mais domínios, separados por vírgula), `PORT`
-e, a partir da etapa 2, `JWT_SECRET`. Na fase 3, `GEMINI_API_KEY`. Nenhuma chave vai para
-o repositório.
+(local: 18080) e `JWT_SECRET` (32+ bytes aleatórios: `openssl rand -base64 48`; sem ela a
+API não sobe). Na fase 3, `GEMINI_API_KEY`. Nenhuma chave vai para o repositório.
+
+## Login e tokens
+
+```
+POST /api/auth/login   {"email": "...", "senha": "..."}
+→ 200 {"token": "<JWT>", "expiraEm": "2026-...Z", "refreshToken": "<opaco>",
+       "usuario": {"id": "...", "nome": "...", "email": "..."}}
+```
+
+- **Access token**: JWT HS256, 15 minutos, `sub` = id do usuário, emissor `cifrafole`. Vai
+  no cabeçalho `Authorization: Bearer <token>`. O front guarda só em memória.
+- **Refresh token**: aleatório (32 bytes), 30 dias, guardado no banco só como hash SHA-256.
+  O front guarda no localStorage.
+- **Rotação**: `/api/auth/renovar` devolve um par novo e o refresh usado deixa de valer.
+  Se um refresh já usado for reapresentado, a sessão inteira daquele login é revogada
+  (os outros aparelhos, com logins próprios, continuam). Por isso o front deve fazer uma
+  renovação por vez, mesmo com várias abas abertas.
+- Falha de renovação: `401 {"codigo": "sessao_invalida"}` → o front volta para a tela de
+  entrar. Token de acesso ausente, vencido ou inválido: `401 {"codigo": "nao_autenticado"}`
+  com `WWW-Authenticate: Bearer` → o front tenta renovar uma vez.
+- Em `/api/auth/*` o cabeçalho `Authorization` é ignorado (um token vencido não atrapalha).
+- Login com e-mail inexistente e com senha errada dá a mesma resposta
+  (`credenciais_invalidas`), no mesmo tempo, para não revelar quem tem conta.
+- E-mail sem espaços nas pontas e em minúsculas; senha de 8 a 72 caracteres e no máximo
+  72 bytes (limite do BCrypt).
+- Tokens vencidos são apagados uma vez por dia.
+
+| Código | HTTP | Quando |
+| ------ | ---- | ------ |
+| `email_em_uso` | 409 | Cadastro com e-mail que já tem conta |
+| `credenciais_invalidas` | 401 | E-mail ou senha incorretos |
+| `sessao_invalida` | 401 | Refresh token vencido, revogado, reutilizado ou desconhecido |
 
 ## Segurança
 
-Senhas com BCrypt, JWT de validade curta com refresh token, HTTPS, CORS só para o domínio
-do front, API sem sessão nem cookies, contêiner sem root, e cada usuário só acessa os
-próprios dados (com teste automatizado).
+Senhas com BCrypt, JWT de validade curta com refresh token rotativo, HTTPS, CORS só para o
+domínio do front, API sem sessão nem cookies, contêiner sem root, e cada usuário só acessa
+os próprios dados. Testes automatizados (`SegurancaTokenTest`) cobrem: token de outra chave,
+adulterado (troca do usuário), sem assinatura (`alg: none`), vencido, de outro emissor, de
+conta apagada, e refresh token usado como access token.

@@ -25,7 +25,12 @@ public class ApiExceptionHandler {
 
 	@ExceptionHandler(ApiException.class)
 	ResponseEntity<ErroResponse> api(ApiException e) {
-		return erro(e.status(), e.codigo(), e.getMessage());
+		ResponseEntity<ErroResponse> resposta = erro(e.status(), e.codigo(), e.getMessage());
+		if (Erros.NAO_AUTENTICADO.equals(e.codigo())) {
+			// Mesmo cabeçalho que a segurança manda quando o token é recusado.
+			return ResponseEntity.status(e.status()).header("WWW-Authenticate", "Bearer").body(resposta.getBody());
+		}
+		return resposta;
 	}
 
 	@ExceptionHandler(MethodArgumentNotValidException.class)

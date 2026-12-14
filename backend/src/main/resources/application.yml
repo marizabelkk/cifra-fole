@@ -35,3 +35,8 @@ management:
 cifrafole:
   # Domínio(s) do front, separados por vírgula. Só eles podem chamar a API pelo navegador.
   cors-origins: ${CORS_ORIGIN:http://localhost:5173}
+  jwt:
+    # Sem valor padrão de propósito: sem JWT_SECRET (32+ bytes), a API não sobe.
+    secret: ${JWT_SECRET:}
+    access-ttl: 15m
+    refresh-ttl: 30d
