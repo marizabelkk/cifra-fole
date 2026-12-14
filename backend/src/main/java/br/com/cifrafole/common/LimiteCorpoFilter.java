@@ -15,9 +15,14 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Limita o tamanho do corpo de qualquer requisição a {@value #LIMITE_BYTES} bytes, antes de
- * ler o JSON. A cifra tem até 50 KB; com as aspas e quebras de linha escapadas no JSON,
- * 512 KB sobra. Passou, 413 {@code corpo_grande_demais}.
+ * Limita o tamanho do corpo das requisições antes de ler o JSON. Passou, 413
+ * {@code corpo_grande_demais}.
+ * <ul>
+ * <li>{@value #LIMITE_BYTES} bytes (512 KB) em geral: a cifra tem até 50 KB, e com as aspas e
+ * quebras de linha escapadas no JSON sobra espaço;</li>
+ * <li>{@value #LIMITE_IMPORTAR_BYTES} bytes (3 MB) em {@code /api/importar}, que recebe lotes de
+ * até 50 músicas.</li>
+ * </ul>
  *
  * <p>Com Content-Length, recusa sem ler nada. Sem ele (envio em partes), conta os bytes
  * enquanto lê e para ao passar do limite.
@@ -27,6 +32,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class LimiteCorpoFilter extends OncePerRequestFilter {
 
 	public static final long LIMITE_BYTES = 512 * 1024;
+	public static final long LIMITE_IMPORTAR_BYTES = 3 * 1024 * 1024;
+	static final String IMPORTAR = "/api/importar";
 	static final String MENSAGEM = "Os dados enviados são grandes demais.";
 
 	private final ErroJson erroJson;
@@ -45,24 +52,27 @@ public class LimiteCorpoFilter extends OncePerRequestFilter {
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
 			throws ServletException, IOException {
-		if (request.getContentLengthLong() > LIMITE_BYTES) {
+		long limite = IMPORTAR.equals(request.getRequestURI()) ? LIMITE_IMPORTAR_BYTES : LIMITE_BYTES;
+		if (request.getContentLengthLong() > limite) {
 			erroJson.escrever(response, 413, Erros.CORPO_GRANDE_DEMAIS, MENSAGEM);
 			return;
 		}
-		chain.doFilter(new Limitado(request), response);
+		chain.doFilter(new Limitado(request, limite), response);
 	}
 
 	private static final class Limitado extends HttpServletRequestWrapper {
 
+		private final long limite;
 		private ServletInputStream entrada;
 
-		Limitado(HttpServletRequest request) {
+		Limitado(HttpServletRequest request, long limite) {
 			super(request);
+			this.limite = limite;
 		}
 
 		@Override
 		public ServletInputStream getInputStream() throws IOException {
-			if (entrada == null) entrada = new Contador(super.getInputStream());
+			if (entrada == null) entrada = new Contador(super.getInputStream(), limite);
 			return entrada;
 		}
 	}
@@ -70,16 +80,18 @@ public class LimiteCorpoFilter extends OncePerRequestFilter {
 	private static final class Contador extends ServletInputStream {
 
 		private final ServletInputStream original;
+		private final long limite;
 		private long lidos;
 
-		Contador(ServletInputStream original) {
+		Contador(ServletInputStream original, long limite) {
 			this.original = original;
+			this.limite = limite;
 		}
 
 		private int contar(int n) throws IOException {
 			if (n > 0) {
 				lidos += n;
-				if (lidos > LIMITE_BYTES) throw new CorpoGrandeDemaisException();
+				if (lidos > limite) throw new CorpoGrandeDemaisException();
 			}
 			return n;
 		}

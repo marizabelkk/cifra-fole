@@ -33,6 +33,12 @@ public abstract class DadosTest extends IntegrationTest {
 		return mvc.perform(delete(caminho).header("Authorization", s.bearer()));
 	}
 
+	/** PUT com o símbolo do acorde como parâmetro (escapa "#" e "/" do jeito certo). */
+	protected ResultActions putSimbolo(Sessao s, String caminho, String simbolo, String corpo) throws Exception {
+		return mvc.perform(put(caminho).param("simbolo", simbolo).header("Authorization", s.bearer())
+				.contentType(MediaType.APPLICATION_JSON).content(corpo));
+	}
+
 	/** Cria uma música com o título dado e devolve o id. */
 	protected UUID novaMusica(Sessao s, String titulo) throws Exception {
 		String corpo = postComo(s, "/api/musicas", json("titulo", titulo, "artista", "Teste", "estilo", "Forró",

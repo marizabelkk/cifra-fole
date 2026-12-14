@@ -59,8 +59,8 @@ src/main/java/br/com/cifrafole/
   usuario/  conta, GET /api/eu, id do usuário logado
   musica/   músicas                                         (etapa 3)
   repertorio/ repertórios                                   (etapa 3)
-  ...       correções, acordes sabidos, configurações,
-            importação                                      (etapa 4)
+  correcao/ acorde/ configuracao/ importacao/
+            correções, acordes sabidos, preferências, importação (etapa 4)
   ocr/      OcrController, GeminiClient                     (fase 3)
 ```
 
@@ -79,7 +79,7 @@ Nunca há stack trace nem detalhe interno na resposta.
 | `acesso_negado` | 403 | Sem permissão |
 | `nao_encontrado` | 404 | Não existe **ou é de outro usuário** (a API não confirma que existe) |
 | `metodo_nao_permitido` | 405 | Método HTTP errado |
-| `corpo_grande_demais` | 413 | Corpo da requisição acima de 512 KB |
+| `corpo_grande_demais` | 413 | Corpo da requisição acima de 512 KB (3 MB em `/api/importar`) |
 | `tipo_nao_suportado` | 415 | Corpo que não é `application/json` |
 | `muitas_tentativas` | 429 | Passou do limite de tentativas de login ou cadastro (vem com `Retry-After`) |
 | `erro_interno` | 500 | Erro inesperado (fica no log do servidor) |
@@ -90,13 +90,13 @@ Nunca há stack trace nem detalhe interno na resposta.
 | ------------------- | ------ |
 | `usuario`           | id (UUID), nome, email (único, minúsculo), senha_hash (BCrypt), criado_em |
 | `musica`            | id, usuario_id, titulo, artista, estilo, tom_original, transposicao, texto_cifra, youtube_id, favorita, criado_em, atualizado_em, aberta_em, origem_id |
-| `repertorio`        | id, usuario_id, nome, criado_em |
+| `repertorio`        | id, usuario_id, nome, criado_em, atualizado_em |
 | `repertorio_musica` | repertorio_id, musica_id, posicao, tom |
 | `correcao_acorde`   | usuario_id, instrumento (`violao` ou `sanfona`), simbolo, dados (JSONB), atualizada_em; único por (usuario_id, instrumento, simbolo) |
-| `acorde_sabido`     | usuario_id, simbolo |
-| `configuracao`      | usuario_id, instrumento, baixos, tema, tamanho da letra, acompanhar, velocidade |
+| `acorde_sabido`     | usuario_id, simbolo, marcado_em |
+| `configuracao`      | usuario_id, instrumento, baixos, tema, tamanho_letra, acompanhar, velocidade, atualizada_em |
 
-Já existem `usuario` e `refresh_token` (etapa 2), `musica`, `repertorio` e `repertorio_musica` (etapa 3); as outras entram na etapa 4.
+Todas as tabelas existem: `usuario` e `refresh_token` (etapa 2), `musica`, `repertorio` e `repertorio_musica` (etapa 3), `correcao_acorde`, `acorde_sabido` e `configuracao` (etapa 4).
 
 - `youtube_id` é `VARCHAR(11) NULL`: só o ID do vídeo (o front já extrai e valida o link).
   O JSON usa `youtubeId`, igual ao localStorage.
@@ -158,11 +158,12 @@ Os botões dos baixos são guardados como no front: fileira (`contrabaixo`, `bai
 | POST | `/api/musicas` | Cria música (201) | 3 ✓ |
 | GET / PUT / DELETE | `/api/musicas/{id}` | Busca, altera (parcial), apaga (204) | 3 ✓ |
 | GET, POST, PUT, DELETE | `/api/repertorios`, `/api/repertorios/{id}` | Repertórios e a ordem das músicas | 3 ✓ |
-| GET | `/api/correcoes` | Todas as correções do usuário (violão e sanfona) | 4 |
-| GET / PUT / DELETE | `/api/correcoes/{instrumento}?simbolo=` | Correção de um acorde (`instrumento` = `violao` ou `sanfona`; o símbolo vai na query porque pode ter `/` e `#`, como em `F7M/C` e `F#m`) | 4 |
-| GET / PUT / DELETE | `/api/acordes-sabidos`, `/api/acordes-sabidos/{simbolo}` | Aba Acordes ("Já sei") | 4 |
-| GET / PUT | `/api/configuracoes` | Preferências | 4 |
-| POST | `/api/importar` | Recebe de uma vez o que está no localStorage, sem duplicar | 4 |
+| GET | `/api/correcoes` | Todas as correções do usuário (violão e sanfona) | 4 ✓ |
+| GET / PUT / DELETE | `/api/correcoes/{instrumento}?simbolo=` | Correção de um acorde (`instrumento` = `violao` ou `sanfona`; o símbolo vai na query porque pode ter `/` e `#`, como em `F7M/C` e `F#m`) | 4 ✓ |
+| GET | `/api/acordes-sabidos` | Aba Acordes: símbolos marcados como "Já sei" | 4 ✓ |
+| PUT / DELETE | `/api/acordes-sabidos?simbolo=` | Marca e desmarca (204) | 4 ✓ |
+| GET / PUT | `/api/configuracoes` | Preferências (GET dá 204 se ainda não há) | 4 ✓ |
+| POST | `/api/importar` | Leva o localStorage para a conta, em lotes de até 50 músicas, sem duplicar | 4 ✓ |
 | POST | `/api/ocr` | Imagem → texto da cifra | fase 3 |
 
 ## Músicas e repertórios
@@ -209,7 +210,73 @@ POST /api/repertorios   {"nome": "Festa junina",
 
 Toda consulta filtra pelo id do usuário do token. Música ou repertório de outra pessoa
 responde exatamente como um id que não existe (`404 nao_encontrado`). `IsolamentoTest`
-cobre: listas, busca, ler, alterar, apagar e usar a música de outra pessoa num repertório.
+cobre: listas, busca, ler, alterar, apagar e usar a música de outra pessoa num repertório;
+correções, acordes sabidos e configurações de cada um; e a importação, em que o mesmo id
+local em duas contas não faz uma pular a música da outra.
+
+## Correções, acordes sabidos e configurações
+
+```
+PUT /api/correcoes/sanfona?simbolo=Am7   {"baixos": [{"row": "menor", "note": "A"}], "teclas": [57, 60, 64]}
+PUT /api/correcoes/violao?simbolo=F7M/C  {"cordas": [-1, 3, 3, 2, 1, 0], "casaInicial": 1, "pestana": null}
+→ 200 {"instrumento": "violao", "simbolo": "F7M/C", "atualizadaEm": "...", "cordas": [...], ...}
+```
+
+- As respostas têm o mesmo formato do `Correcao` do front: os campos do desenho ficam no
+  mesmo nível de `instrumento`, `simbolo` e `atualizadaEm`. `GET /api/correcoes` devolve
+  todas (dos dois instrumentos).
+- Salvar de novo substitui. `DELETE` (voltar ao automático) responde 204 mesmo se não havia
+  correção. `GET` de uma correção que não existe dá 404.
+- O back confere só o formato: fileira (`contrabaixo`, `baixo`, `maior`, `menor`,
+  `setima`), nota da coluna (`A`, `F#`, `Bb`…), teclas MIDI de 0 a 127; no violão, as
+  faixas descritas em "Correções de acordes" acima. Campos do outro instrumento são
+  ignorados. Não aplica nenhuma regra de sanfona nem de violão.
+- O `simbolo` vai na query, sem espaços e com até 40 caracteres, já normalizado pelo front.
+  O back compara o texto exato: `Bb7` e `A#7` são correções diferentes (achar a enarmônica
+  é lógica musical, fica no front).
+- `PUT` e `DELETE /api/acordes-sabidos?simbolo=Am7` marcam e desmarcam (204, podem repetir).
+  `GET /api/acordes-sabidos` devolve a lista de símbolos.
+- `GET /api/configuracoes` responde **204 sem corpo** enquanto a conta não tem configuração
+  salva (o front continua com as do navegador). `PUT` recebe todos os campos:
+
+  ```
+  {"instrumento": "sanfona", "baixos": 80, "tema": "light", "tamanhoLetra": 17,
+   "acompanhar": false, "velocidade": 2}
+  ```
+
+  `tema` é `light` ou `dark` (os valores do front), `baixos` só aceita 80, `tamanhoLetra`
+  vai de 12 a 28 e `velocidade` é a posição do controle de rolagem (0 a 5).
+
+## Importação do localStorage
+
+O front leva o que está no navegador para a conta em **lotes**:
+
+```
+POST /api/importar
+{"musicas": [<até 50 Song do localStorage, com o "id" local>],
+ "correcoes": [<Correcao do localStorage>], "acordesSabidos": ["Am7", ...],
+ "configuracao": {...}}
+→ 200 {"musicas": {"importados": 48, "pulados": 2}, "correcoes": {...},
+       "acordesSabidos": {...}, "configuracaoImportada": true}
+```
+
+- Todos os campos são opcionais. O front manda correções, acordes sabidos e configuração
+  no primeiro lote e as músicas de 50 em 50.
+- **Limite do corpo: 3 MB** neste endpoint (cabe um lote de 50 músicas de 50 KB). Os outros
+  continuam com 512 KB.
+- **Repetir não duplica**, seja o lote inteiro, seja depois de cair no meio:
+  - músicas: o `id` local vira `origem_id`; quem já tem o mesmo `(usuario, origem_id)` é
+    pulado. A música ganha um id novo na conta e guarda `criadoEm`, `atualizadoEm`,
+    `abertaEm`, `favorita` e `transposicao` do navegador;
+  - correções: fica a mais recente por `atualizadaEm` (a do navegador só substitui a da
+    conta se for mais nova);
+  - acordes sabidos: junta com os já marcados;
+  - configuração: só grava se a conta ainda não tem.
+- Cada lote é uma transação: um item inválido recusa o lote inteiro (`400`, com o item na
+  mensagem, ex.: `musicas[3].titulo: é obrigatório`) e nada dele é gravado. Os lotes
+  anteriores continuam gravados.
+- Tudo é gravado com `INSERT … ON CONFLICT`, então dois envios ao mesmo tempo (duas abas)
+  também não duplicam.
 
 ## Como o front se liga
 

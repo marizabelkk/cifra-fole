@@ -92,6 +92,38 @@ class IsolamentoTest extends DadosTest {
 	}
 
 	@Test
+	void correcoesAcordesEConfiguracoesSaoDeCadaUm() throws Exception {
+		putComo(ana, "/api/correcoes/sanfona?simbolo=Am7", "{\"baixos\": [], \"teclas\": [57]}").andExpect(status().isOk());
+		putComo(ana, "/api/acordes-sabidos?simbolo=Am7", "").andExpect(status().isNoContent());
+		putComo(ana, "/api/configuracoes", """
+				{"instrumento": "violao", "baixos": 80, "tema": "dark", "tamanhoLetra": 20, "acompanhar": true, "velocidade": 4}""")
+				.andExpect(status().isOk());
+
+		getComo(bia, "/api/correcoes").andExpect(jsonPath("$.length()").value(0));
+		getComo(bia, "/api/correcoes/sanfona?simbolo=Am7").andExpect(status().isNotFound());
+		getComo(bia, "/api/acordes-sabidos").andExpect(jsonPath("$.length()").value(0));
+		getComo(bia, "/api/configuracoes").andExpect(status().isNoContent());
+
+		// B salvar e apagar o mesmo acorde mexe só no que é de B.
+		putComo(bia, "/api/correcoes/sanfona?simbolo=Am7", "{\"baixos\": [], \"teclas\": [60]}").andExpect(status().isOk());
+		deleteComo(bia, "/api/correcoes/sanfona?simbolo=Am7").andExpect(status().isNoContent());
+		deleteComo(bia, "/api/acordes-sabidos?simbolo=Am7").andExpect(status().isNoContent());
+		getComo(ana, "/api/correcoes/sanfona?simbolo=Am7").andExpect(jsonPath("$.teclas[0]").value(57));
+		getComo(ana, "/api/acordes-sabidos").andExpect(jsonPath("$[0]").value("Am7"));
+		getComo(ana, "/api/configuracoes").andExpect(jsonPath("$.tema").value("dark"));
+	}
+
+	@Test
+	void importacaoDeBNaoPulaPorCausaDasMusicasDeA() throws Exception {
+		String lote = """
+				{"musicas": [{"id": "local-1", "titulo": "Igual", "texto": "C"}]}""";
+		postComo(ana, "/api/importar", lote).andExpect(jsonPath("$.musicas.importados").value(1));
+		postComo(bia, "/api/importar", lote).andExpect(jsonPath("$.musicas.importados").value(1));
+		getComo(bia, "/api/musicas?busca=igual").andExpect(jsonPath("$.length()").value(1));
+		getComo(ana, "/api/musicas?busca=igual").andExpect(jsonPath("$.length()").value(1));
+	}
+
+	@Test
 	void bApagarAPropriaMusicaNaoMexeNosRepertoriosDeA() throws Exception {
 		UUID daBia = novaMusica(bia, "Música da Bia");
 		deleteComo(bia, "/api/musicas/" + daBia).andExpect(status().isNoContent());
