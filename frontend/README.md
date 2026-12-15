@@ -12,7 +12,7 @@ src/
   music/       lógica musical pura, sem React, toda com testes:
     sanitize.ts    limpa caracteres invisíveis
     chords.ts      lê acordes na notação brasileira; nomes em português
-    parser.ts      seções, linhas de acordes (com coluna) e letra
+    parser.ts      seções, linhas de acordes (com coluna), letra e blocos de tablatura
     transpose.ts   transposição e tom provável (Tonal.js)
     guitar.ts      formas do violão (tabela + pestanas móveis)
     accordion.ts   REGRAS DA SANFONA (Stradella, só 80 baixos) — para revisão de quem toca

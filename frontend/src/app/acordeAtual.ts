@@ -73,8 +73,38 @@ export function occurrenceAt(lines: ChordLinePosition[], y: number): number | nu
   return line.first + Math.floor(f * line.count);
 }
 
-/** Próxima ocorrência, ou null no último acorde. */
-export function nextOccurrence(index: number | null, total: number): number | null {
-  if (index === null) return total > 0 ? 0 : null;
-  return index + 1 < total ? index + 1 : null;
+/**
+ * Próxima ocorrência, ou null no último acorde. Pula as escondidas, menos quando a atual
+ * também é escondida (a pessoa clicou nela): aí segue a ordem da tablatura.
+ */
+export function nextOccurrence(
+  index: number | null,
+  total: number,
+  escondidas: ReadonlySet<number> = NENHUMA,
+): number | null {
+  const pula = index === null || !escondidas.has(index);
+  let i = index === null ? 0 : index + 1;
+  while (pula && escondidas.has(i)) i++;
+  return i < total ? i : null;
+}
+
+const NENHUMA: ReadonlySet<number> = new Set();
+
+/** Identidade de um bloco de tablatura na cifra. */
+export function chaveDoBloco(section: number, start: number): string {
+  return `${section}:${start}`;
+}
+
+/**
+ * Ocorrências dentro de blocos de tablatura escondidos (todos, menos os `abertos`). Se a
+ * música só tem acordes neles, nenhuma: senão não sobraria acorde para acompanhar.
+ */
+export function ocorrenciasEscondidas(sheet: ParsedSheet, abertos: ReadonlySet<string>): ReadonlySet<number> {
+  const occ = chordOccurrences(sheet);
+  const out = new Set<number>();
+  occ.forEach((o, i) => {
+    const bloco = sheet.sections[o.section].tabBlocks.find((b) => o.line >= b.start && o.line <= b.end);
+    if (bloco && !abertos.has(chaveDoBloco(o.section, bloco.start))) out.add(i);
+  });
+  return out.size === occ.length ? NENHUMA : out;
 }

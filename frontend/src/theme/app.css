@@ -746,6 +746,17 @@ select.campo {
 .cifra-tab {
   color: var(--ink-muted);
 }
+/* Tablatura do violão escondida no modo Sanfona: acordes em sequência e o botão */
+.cifra-tab-acordes {
+  color: var(--chord);
+  font-weight: 700;
+  white-space: pre-wrap;
+}
+.cifra-tab-botao {
+  min-height: var(--touch);
+  font: var(--text-body-sm);
+  color: var(--ink-muted);
+}
 .cifra-branco {
   height: 0.8em;
 }

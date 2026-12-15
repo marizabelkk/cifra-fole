@@ -38,6 +38,16 @@ export interface Section {
   /** Nome da seção como escrito ("Intro", "Refrão"), ou null antes da primeira seção. */
   label: string | null;
   lines: SheetLine[];
+  /** Título com "Tab" ("[Tab - Intro]"). */
+  isTab: boolean;
+  /** Blocos de tablatura da seção, em ordem. As linhas continuam em `lines`. */
+  tabBlocks: TabBlock[];
+}
+
+/** Trecho de `lines` (pontas incluídas) com a tablatura, os acordes de cima e "Parte 1 de 2". */
+export interface TabBlock {
+  start: number;
+  end: number;
 }
 
 export interface ParsedSheet {
@@ -59,7 +69,77 @@ const SECTION_RE = /^\s*\[([^\]]{1,40})\]\s*(.*)$/;
 /** Seção sem o colchete de abertura (acontece ao copiar só parte do texto): "Intro] C C4". */
 const SECTION_NO_OPEN_RE = /^\s*([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9ºª°.\- ]{0,29})\]\s*(.*)$/;
 const KEY_RE = /^\s*tom\s*:\s*([A-G][#b♯♭]?m?)(?![A-Za-z0-9])/i;
-const TAB_RE = /^\s*[A-Ga-g][#b]?\s*\|.*-{2,}/;
+
+/**
+ * Linha de tablatura: nome da corda, "|" ou "-", e daí em diante só traços, casas e
+ * técnicas (h p / \ b r x ~, e também t s ^ ( ) < >). Depois da última "|" pode haver um
+ * recado curto ("| 2x", "| repete").
+ */
+const TAB_RE = /^\s*[A-Ga-g][#b♯♭]?\s*[|-][-\d|hpbrxts~/\\^()<>.*:\s]*(?:\|[^|-]{0,20})?$/i;
+/** Linha auxiliar de um bloco: "Parte 1 de 2". */
+const TAB_PART_RE = /^\s*\(?\s*parte\s+\d+\s*(?:de|\/)\s*\d+\s*\)?\s*:?\s*$/i;
+/** "Tab" ou "Tablatura" como palavra inteira no título (sem lookbehind: falha em iPhone antigo). */
+const TAB_WORD_RE = /(^|[^\p{L}\d])tab(?:s|laturas?)?(?![\p{L}\d])/iu;
+/** Menos linhas seguidas que isto não formam um bloco. */
+const TAB_BLOCK_MIN = 4;
+
+export function isTabLine(line: string): boolean {
+  return TAB_RE.test(line) && /-{2,}/.test(line);
+}
+
+function findTabBlocks(lines: SheetLine[]): TabBlock[] {
+  const isPart = (l: SheetLine | undefined) => l?.kind === 'lyrics' && TAB_PART_RE.test(l.text);
+  const isChords = (l: SheetLine | undefined) => l?.kind === 'chords' && l.lyrics === null;
+  const blocks: TabBlock[] = [];
+  let i = 0;
+  while (i < lines.length) {
+    if (lines[i].kind !== 'tab') {
+      i++;
+      continue;
+    }
+    const first = i;
+    while (lines[i]?.kind === 'tab') i++;
+    if (i - first < TAB_BLOCK_MIN) continue;
+
+    // Para cima: uma linha de acordes e as "Parte 1 de 2", em qualquer ordem.
+    const limit = blocks.length ? blocks[blocks.length - 1].end + 1 : 0;
+    let start = first;
+    let hasChords = false;
+    while (start > limit) {
+      const prev = lines[start - 1];
+      if (isChords(prev) && !hasChords) hasChords = true;
+      else if (!isPart(prev)) break;
+      start--;
+    }
+    // Para baixo: só as "Parte 1 de 2" que não são o começo do bloco seguinte.
+    let end = i - 1;
+    while (isPart(lines[end + 1])) end++;
+    const next = lines[end + 1];
+    if (next?.kind === 'tab' || isChords(next)) end = i - 1;
+    blocks.push({ start, end });
+  }
+  return blocks;
+}
+
+/**
+ * Título para quando a tablatura está escondida: sem o "Tab" ("Tab - Intro" → "Intro") se a
+ * seção só tem tablatura; com letra ou sem bloco, o título como escrito. Null se não sobra nada.
+ */
+export function labelWithoutTab(section: Section): string | null {
+  const { label, lines, tabBlocks, isTab } = section;
+  if (label === null || !isTab || tabBlocks.length === 0) return label;
+  const temLetra = lines.some(
+    (l, i) =>
+      (l.kind === 'lyrics' || (l.kind === 'chords' && l.lyrics !== null)) &&
+      !tabBlocks.some((b) => i >= b.start && i <= b.end),
+  );
+  if (temLetra) return label;
+  const limpo = label
+    .replace(TAB_WORD_RE, '$1')
+    .replace(/\(\s*\)/g, '')
+    .replace(/^[\s\-–—:/]+|[\s\-–—:/]+$/g, '');
+  return limpo || null;
+}
 
 /** Separa uma linha em pedaços com a coluna de cada um; abre "(C9" em "(" + "C9". */
 function splitTokens(line: string, offset = 0): { text: string; column: number }[] {
@@ -130,8 +210,8 @@ function isBlank(line: string | undefined): boolean {
 export function parseSheet(input: string): ParsedSheet {
   const { text, cleaned } = sanitize(input);
   const lines = text.split('\n');
-  const sections: Section[] = [];
-  let current: Section = { label: null, lines: [] };
+  const sections: Pick<Section, 'label' | 'lines'>[] = [];
+  let current: Pick<Section, 'label' | 'lines'> = { label: null, lines: [] };
   let writtenKey: string | null = null;
 
   const pushLine = (l: SheetLine) => {
@@ -151,7 +231,8 @@ export function parseSheet(input: string): ParsedSheet {
     !isBlank(line) &&
     !parseSectionHeader(line!) &&
     !parseChordLine(line!) &&
-    !TAB_RE.test(line!) &&
+    !isTabLine(line!) &&
+    !TAB_PART_RE.test(line!) &&
     !KEY_RE.test(line!);
 
   for (let i = 0; i < lines.length; i++) {
@@ -179,7 +260,7 @@ export function parseSheet(input: string): ParsedSheet {
       continue;
     }
 
-    if (TAB_RE.test(line)) {
+    if (isTabLine(line)) {
       pushLine({ kind: 'tab', text: line });
       continue;
     }
@@ -205,7 +286,12 @@ export function parseSheet(input: string): ParsedSheet {
     .map((s) => {
       const ls = [...s.lines];
       while (ls.length && ls[ls.length - 1].kind === 'blank') ls.pop();
-      return { ...s, lines: ls };
+      return {
+        ...s,
+        lines: ls,
+        isTab: s.label !== null && TAB_WORD_RE.test(s.label),
+        tabBlocks: findTabBlocks(ls),
+      };
     })
     .filter((s) => s.label !== null || s.lines.length > 0);
 

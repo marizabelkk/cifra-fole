@@ -9,7 +9,14 @@ import { PainelAcorde } from '../components/PainelAcorde';
 import { PlayerVideo } from '../components/PlayerVideo';
 import { useSettings } from '../app/settings';
 import { SCROLL_SPEEDS, useAutoScroll, useMediaQuery } from '../app/hooks';
-import { chordOccurrences, nextOccurrence, occurrenceAt, readingY, type ChordLinePosition } from '../app/acordeAtual';
+import {
+  chordOccurrences,
+  nextOccurrence,
+  occurrenceAt,
+  ocorrenciasEscondidas,
+  readingY,
+  type ChordLinePosition,
+} from '../app/acordeAtual';
 import { parseSheet } from '../music/parser';
 import { prettySymbol } from '../music/chords';
 import {
@@ -86,8 +93,28 @@ function MusicaAberta({ song }: { song: Song }) {
 
   const [semitones, setSemitones] = useState(wrap(song.transposicao ?? 0));
   const ocorrencias = useMemo(() => chordOccurrences(sheet), [sheet]);
-  // Acorde atual = uma ocorrência na ordem da música (não só o nome).
-  const [atual, setAtual] = useState<number | null>(ocorrencias.length ? 0 : null);
+  // Modo Sanfona: as tablaturas do violão ficam escondidas, menos as que a pessoa abrir.
+  const esconderTabs = instrumento === 'sanfona';
+  const [tabsAbertas, setTabsAbertas] = useState<ReadonlySet<string>>(new Set());
+  const escondidas = useMemo(
+    () => (esconderTabs ? ocorrenciasEscondidas(sheet, tabsAbertas) : new Set<number>()),
+    [esconderTabs, sheet, tabsAbertas],
+  );
+  // Acorde atual = uma ocorrência na ordem da música (não só o nome). Enquanto ninguém
+  // escolheu e a leitura não andou, é o primeiro fora das tablaturas escondidas.
+  const [escolhido, setAtual] = useState<number | null>(null);
+  const atual = escolhido ?? nextOccurrence(null, ocorrencias.length, escondidas);
+  const alternarTab = useCallback(
+    (chave: string) => {
+      setAtual(atual); // abrir ou fechar a tablatura não troca o acorde do painel
+      setTabsAbertas((s) => {
+        const novo = new Set(s);
+        if (!novo.delete(chave)) novo.add(chave);
+        return novo;
+      });
+    },
+    [atual],
+  );
   // Muda quando a gaveta do celular deve abrir (clique num acorde, play).
   const [abrirSinal, setAbrirSinal] = useState(0);
   // Última posição de leitura vista: o acorde atual só muda sozinho quando ela muda.
@@ -115,7 +142,7 @@ function MusicaAberta({ song }: { song: Song }) {
   /** Ocorrência na altura de leitura (1/3 da área visível da tela). */
   const medirLeitura = useCallback((): number | null => {
     const linhas: ChordLinePosition[] = [];
-    document.querySelectorAll<HTMLElement>('.cifra-linha-acordes').forEach((el) => {
+    document.querySelectorAll<HTMLElement>('.cifra [data-count]').forEach((el) => {
       const count = Number(el.dataset.count);
       if (!count) return;
       const r = el.getBoundingClientRect();
@@ -182,7 +209,7 @@ function MusicaAberta({ song }: { song: Song }) {
 
   const atualOriginal = atual !== null ? (ocorrencias[atual]?.original ?? null) : null;
   const selectedShown = atualOriginal ? display(atualOriginal) : null;
-  const proximo = nextOccurrence(atual, ocorrencias.length);
+  const proximo = nextOccurrence(atual, ocorrencias.length, escondidas);
   const proximoShown = proximo !== null ? display(ocorrencias[proximo].original) : null;
   const tomTexto = prettySymbol(formatKey(key));
 
@@ -352,7 +379,10 @@ function MusicaAberta({ song }: { song: Song }) {
                     className={'chip-acorde' + (c === atualOriginal ? ' is-selected' : '')}
                     aria-pressed={c === atualOriginal}
                     aria-label={`Acorde ${display(c)}`}
-                    onClick={() => selecionar(ocorrencias.findIndex((o) => o.original === c))}
+                    onClick={() => {
+                      const fora = ocorrencias.findIndex((o, i) => o.original === c && !escondidas.has(i));
+                      selecionar(fora >= 0 ? fora : ocorrencias.findIndex((o) => o.original === c));
+                    }}
                   >
                     {prettySymbol(display(c))}
                   </button>
@@ -362,7 +392,16 @@ function MusicaAberta({ song }: { song: Song }) {
           )}
           <p className="cifra-dica">Toque num acorde ou aperte play: o painel acompanha a música.</p>
           <AreaComCartao instrumento={instrumento} basses={basses}>
-            <Cifra sheet={sheet} display={display} atual={atual} onSelect={selecionar} />
+            <Cifra
+              sheet={sheet}
+              display={display}
+              atual={atual}
+              onSelect={selecionar}
+              esconderTabs={esconderTabs}
+              tabsAbertas={tabsAbertas}
+              onAlternarTab={alternarTab}
+              lerEscondidos={escondidas.size === 0}
+            />
           </AreaComCartao>
         </article>
 
