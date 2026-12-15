@@ -14,6 +14,7 @@ import type { Instrumento } from '../app/settings';
 import {
   accordionFingering,
   LAYOUTS,
+  pressedButtons,
   rightHandKeys,
   type AccordionCorrection,
   type BassCount,
@@ -160,10 +161,9 @@ function BaixosConteudo({ info, basses, edicao }: { info: Info; basses: BassCoun
     return <BaixosSanfona basses={basses} apertados={edicao.rascunho.baixos} onToggle={edicao.alternarBaixo} />;
   }
   const f = info.fingering;
-  const apertados = [f.bass, ...f.buttons].filter((p): p is NonNullable<typeof p> => p !== null);
   return (
     <>
-      <BaixosSanfona basses={basses} apertados={apertados} alternativo={f.altBass} />
+      <BaixosSanfona basses={basses} apertados={pressedButtons(f)} alternativo={f.altBass} />
       {f.altDescription && <p className="sanfona-alt">{f.altDescription}.</p>}
     </>
   );

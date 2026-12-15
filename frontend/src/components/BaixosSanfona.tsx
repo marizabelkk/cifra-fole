@@ -33,7 +33,7 @@ const SHIFT = 11; // quanto cada fileira sobe em relação à da esquerda
 const PAD = 26;
 
 /** Fileiras da esquerda para o lado do fole. */
-function drawingRows(basses: BassCount): Row[] {
+export function drawingRows(basses: BassCount): Row[] {
   return [...LAYOUTS[basses].rows].reverse();
 }
 
@@ -70,7 +70,7 @@ export function nomeLongo(row: Row, columnNote: string): string {
 }
 
 /** Botões marcados na fileira do baixo, por modelo. */
-const FURINHO = ['C'];
+export const FURINHO = ['C'];
 const MARCADOS = ['Eb', 'E']; // de cima para baixo: Mi na 5ª, Dó na 9ª, Mi♭ na 12ª
 
 export function BaixosSanfona({ basses, apertados, alternativo = null, onToggle }: Props) {

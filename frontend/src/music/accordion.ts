@@ -336,6 +336,37 @@ export function accordionFingering(
   };
 }
 
+/** Todos os botões a apertar: o baixo (ou contrabaixo) e os de acorde. */
+export function pressedButtons(f: AccordionFingering): Press[] {
+  return f.bass ? [f.bass, ...f.buttons] : f.buttons;
+}
+
+/**
+ * Colunas do desenho compacto dos baixos: da menor à maior coluna apertada, mais uma de
+ * cada lado, sem passar da borda da sanfona. Sem botão apertado, nenhuma.
+ */
+export function columnWindow(basses: BassCount, pressed: { column: number }[]): number[] {
+  if (pressed.length === 0) return [];
+  const cols = pressed.map((p) => p.column);
+  const first = Math.max(0, Math.min(...cols) - 1);
+  const last = Math.min(LAYOUTS[basses].columns.length - 1, Math.max(...cols) + 1);
+  return Array.from({ length: last - first + 1 }, (_, i) => first + i);
+}
+
+/** Texto curto dos baixos, para os cards: "Baixo Ré + Ré7", "Contrabaixo Si + Sol maior". */
+export function shortDescription(f: AccordionFingering): string {
+  const pressed = pressedButtons(f);
+  if (pressed.length === 0) return 'Só mão direita';
+  const isBass = (p: Press) => p.row === 'baixo' || p.row === 'contrabaixo';
+  const texto = pressed
+    .map((p, i) => {
+      if (isBass(p)) return `${i === 0 ? ROW_LABEL[p.row] : ROW_LABEL[p.row].toLowerCase()} ${ptNote(p.note)}`;
+      return p.row === 'setima' ? `${ptNote(p.columnNote)}7` : `${ptNote(p.columnNote)} ${ROW_WORD[p.row as ButtonRow]}`;
+    })
+    .join(' + ');
+  return pressed.every(isBass) && f.rightHand.length > 0 ? `${texto} (mão direita faz o acorde)` : texto;
+}
+
 function dedupe(notes: string[]): string[] {
   const seen = new Set<number>();
   return notes.filter((n) => {

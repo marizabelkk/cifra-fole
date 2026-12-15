@@ -1013,6 +1013,25 @@ select.campo {
 .bx-leg-x::after {
   transform: rotate(-45deg);
 }
+/* Trecho dos baixos (BaixosTrecho): versão pequena, só para ver */
+.baixos-trecho {
+  display: block;
+  flex: none;
+}
+.bt-nome {
+  fill: var(--ink-muted);
+  font: 500 12px var(--font-sans);
+}
+.bt-nome.is-on {
+  fill: var(--ink);
+  font-weight: 700;
+}
+.baixos-trecho .bx-anel {
+  stroke-width: 2.5;
+}
+.bx-botao.is-on .bx-furinho {
+  stroke: var(--on-primary);
+}
 /* Celular: a área dos baixos rola na vertical */
 .gaveta .baixos-area {
   max-height: 260px;
