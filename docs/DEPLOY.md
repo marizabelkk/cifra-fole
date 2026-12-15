@@ -25,7 +25,7 @@ Não use o PostgreSQL gratuito da Render: ele expira em 30 dias. Por isso o banc
 
    ```bash
    git remote add origin https://github.com/SEU-USUARIO/cifrafole.git
-   git push -u origin master
+   git push -u origin main
    ```
 
 Se o repositório for público, ficam públicos também o e-mail dos commits e os PDFs de `docs/`.
@@ -72,7 +72,7 @@ As tabelas são criadas sozinhas quando a API sobe.
    | --- | --- |
    | Name | `cifrafole-api` |
    | Region | **Virginia, USA** (também não muda depois) |
-   | Branch | `master` |
+   | Branch | `main` |
    | Language | **Docker** |
    | Root Directory | `backend` |
    | Plano | **Free** |

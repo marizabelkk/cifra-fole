@@ -7,8 +7,7 @@ ele desenha o braço do violão, as teclas da mão direita da sanfona e os botõ
 (80 baixos, sistema Stradella). Dá para transpor o tom, acompanhar com rolagem automática e
 guardar as músicas no aparelho ou na conta.
 
-<!-- TODO: trocar pelo endereço da Vercel depois do deploy -->
-**No ar:** _(link em breve)_
+**No ar:** <https://cifra-fole.vercel.app> (no primeiro acesso, o servidor gratuito pode levar uns 2 minutos para acordar)
 
 ![Cifra de "Sanfona na Varanda" no modo sanfona, com teclas e baixos do acorde F7M/C](docs/imagens/sanfona.png)
 
