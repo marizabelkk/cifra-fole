@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes } from '../app/App';
@@ -159,6 +159,17 @@ describe('na tela da música', () => {
     expect(screen.queryByRole('combobox', { name: 'Espera antes de repetir' })).toBeNull();
   });
 
+  it('a velocidade escolhida fica salva e vale ao abrir de novo', async () => {
+    await abrir();
+    const controle = () => screen.getByRole('slider', { name: 'Velocidade da rolagem' });
+    expect(controle()).toHaveValue('2');
+    fireEvent.change(controle(), { target: { value: '4' } });
+    expect(configuracaoLocal().velocidade).toBe(4);
+    cleanup();
+    await abrir();
+    expect(controle()).toHaveValue('4');
+  });
+
   it('com login, salva na conta', async () => {
     jaLogado();
     const salvas: unknown[] = [];
@@ -182,7 +193,8 @@ describe('na tela da música', () => {
     const user = await abrir();
     expect(screen.getByRole('checkbox', { name: 'Repetir ao chegar no fim' })).toBeChecked();
     await user.selectOptions(screen.getByRole('combobox', { name: 'Espera antes de repetir' }), '3');
-    await waitFor(() => expect(salvas.at(-1)).toMatchObject({ repetir: true, esperaRepetir: 3 }), { timeout: 3000 });
+    fireEvent.change(screen.getByRole('slider', { name: 'Velocidade da rolagem' }), { target: { value: '5' } });
+    await waitFor(() => expect(salvas.at(-1)).toMatchObject({ repetir: true, esperaRepetir: 3, velocidade: 5 }), { timeout: 3000 });
   });
 
   it('rolar na mão durante a espera desliga a rolagem', async () => {

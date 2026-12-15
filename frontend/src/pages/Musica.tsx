@@ -74,6 +74,8 @@ function MusicaAberta({ song }: { song: Song }) {
     setInstrumento,
     acompanhar,
     setAcompanhar,
+    velocidade,
+    setVelocidade,
     repetir,
     setRepetir,
     esperaRepetir,
@@ -91,7 +93,6 @@ function MusicaAberta({ song }: { song: Song }) {
   // Última posição de leitura vista: o acorde atual só muda sozinho quando ela muda.
   const ultimaLeitura = useRef<number | null>(null);
   const [rolando, setRolando] = useState(false);
-  const [velocidade, setVelocidade] = useState(2);
 
   // Vídeo do YouTube: só liga e desliga a rolagem (play inicia, pause para).
   const [videoAberto, setVideoAberto] = useState(false);

@@ -37,6 +37,9 @@ interface Settings {
   /** "Acompanhar acordes sozinho" durante a rolagem (desligado por padrão). */
   acompanhar: boolean;
   setAcompanhar: (v: boolean) => void;
+  /** Posição do controle de velocidade da rolagem (0 a 5). */
+  velocidade: number;
+  setVelocidade: (v: number) => void;
   /** "Repetir ao chegar no fim" da rolagem (ligado por padrão) e a espera, em segundos. */
   repetir: boolean;
   setRepetir: (v: boolean) => void;
@@ -74,6 +77,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => localStorage.setItem(CHAVES.instrumento, instrumento), [instrumento]);
   useEffect(() => localStorage.setItem(CHAVES.acompanhar, acompanhar ? 'sim' : 'nao'), [acompanhar]);
+  useEffect(() => localStorage.setItem(CHAVES.velocidade, String(velocidade)), [velocidade]);
   useEffect(() => localStorage.setItem(CHAVES.repetir, repetir ? 'sim' : 'nao'), [repetir]);
   useEffect(() => localStorage.setItem(CHAVES.esperaRepetir, String(esperaRepetir)), [esperaRepetir]);
 
@@ -161,12 +165,14 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setInstrumento,
       acompanhar,
       setAcompanhar,
+      velocidade,
+      setVelocidade,
       repetir,
       setRepetir,
       esperaRepetir,
       setEsperaRepetir,
     }),
-    [theme, basses, fontSize, instrumento, acompanhar, repetir, esperaRepetir],
+    [theme, basses, fontSize, instrumento, acompanhar, velocidade, repetir, esperaRepetir],
   );
 
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
