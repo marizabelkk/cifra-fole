@@ -67,9 +67,10 @@ describe('BaixosTrecho', () => {
     ['D', []],
     ['A', ['baixo E']],
     ['E', ['baixo E']],
-    ['Eb', ['baixo Ab']],
-    ['Ab', ['baixo Ab']],
-  ])('marcas ✕ do Lá♭ e do Mi quando estão no trecho: %s → %j', (simbolo, marcas) => {
+    ['Eb', ['baixo Eb']],
+    ['Ab', ['baixo Eb']],
+    ['Bb', ['baixo Eb']],
+  ])('marcas ✕ do Mi♭ e do Mi quando estão no trecho: %s → %j', (simbolo, marcas) => {
     const xs = [...desenhar(simbolo).container.querySelectorAll('.bx-x')];
     expect(xs.map((x) => x.closest('.bx-botao')!.getAttribute('data-botao'))).toEqual(marcas);
   });
@@ -93,6 +94,23 @@ describe('BaixosTrecho', () => {
     // O trecho é desenhado linha a linha e o completo fileira a fileira: ordena por x antes.
     const porX = (p: number[][]) => [...p].sort((a, b) => a[0] - b[0]);
     expect(sentido(porX(trecho))).toEqual(sentido(porX(completo)));
+  });
+
+  it('marcas ✕ e furinho nos mesmos botões do desenho completo', () => {
+    const { container } = render(<BaixosSanfona basses={80} apertados={[]} />);
+    const c = (el: Element) => [Number(el.getAttribute('cx')), Number(el.getAttribute('cy'))];
+    const [doX, doY] = c(container.querySelector('.bx-furinho')!);
+    // Linhas (de 44 em 44) entre cada marca e o Dó: Mi 4 acima, Mi♭ 3 abaixo, na mesma fileira.
+    const marcas = [...container.querySelectorAll('.bx-x')].map((x) => c(x.parentElement!.querySelector('.bx-circulo')!));
+    expect(marcas.every(([x]) => x === doX)).toBe(true);
+    expect(marcas.map(([, y]) => (doY - y) / 44).sort((a, b) => a - b)).toEqual([-3, 4]);
+
+    const linhaDe = (simbolo: string) => {
+      const linhas = desenhar(simbolo).linhas;
+      return (nota: string) => linhas.indexOf('Dó') - linhas.indexOf(nota);
+    };
+    expect(linhaDe('E')('Mi')).toBe(4);
+    expect(linhaDe('Eb')('Mi♭')).toBe(-3);
   });
 
   it('só para ver: nenhum botão clicável; sem botão apertado, não desenha', () => {

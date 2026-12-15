@@ -67,7 +67,8 @@ O contrabaixo de cada coluna é a terça maior da nota (coluna Dó → contrabai
 - **Conferir a tabela da sanfona.** Todas as regras estão em
   `src/music/accordion.ts` (com comentário no topo) e cada uma tem um teste em
   `accordion.test.ts`. Pontos que merecem atenção especial:
-  - **Lista de notas dos baixos:** 80 baixos Dó♭ … Sol♯ (Dó na 8ª posição, marcas nas posições 5, 8 e 12), em `LAYOUTS` em `src/music/accordion.ts`.
+  - **Lista de notas dos baixos:** 80 baixos Dó♭ … Sol♯ (Dó na 8ª posição), em `LAYOUTS` em `src/music/accordion.ts`.
+  - **Botões marcados, conferidos na sanfona:** furinho no Dó; ✕ no Mi (4 botões acima do Dó) e no Mi♭ (3 abaixo). Ficam em `FURINHO` e `MARCADOS`, em `src/components/BaixosSanfona.tsx`, e valem para o desenho completo e para o trecho.
   - Diminuto em 80 baixos: baixo + botão de sétima um tom acima (Cdim → Ré7) e Mi♭ na mão direita.
   - Botão de sétima tratado como acorde completo (com a quinta). Em algumas sanfonas
     ele não tem a quinta; se for o caso, ajustar `BUTTON_INTERVALS`.

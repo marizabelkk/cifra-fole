@@ -71,7 +71,8 @@ export function nomeLongo(row: Row, columnNote: string): string {
 
 /** Botões marcados na fileira do baixo, por modelo. */
 export const FURINHO = ['C'];
-const MARCADOS = ['Eb', 'E']; // de cima para baixo: Mi na 5ª, Dó na 9ª, Mi♭ na 12ª
+/** Com a marca ✕, conferidos na sanfona dele. Única lista: vale também para BaixosTrecho. */
+export const MARCADOS = ['Eb', 'E']; // de cima para baixo: Mi na 5ª, Dó na 9ª, Mi♭ na 12ª
 
 export function BaixosSanfona({ basses, apertados, alternativo = null, onToggle }: Props) {
   const layout = LAYOUTS[basses];
