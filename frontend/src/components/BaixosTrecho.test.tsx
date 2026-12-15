@@ -23,7 +23,7 @@ function desenhar(simbolo: string, correcao?: AccordionCorrection) {
 describe('BaixosTrecho', () => {
   it.each([
     ['C', ['Sol', 'Dó', 'Fá'], ['baixo C', 'maior C']],
-    ['D7', ['Lá', 'Ré', 'Sol'], ['baixo D', 'setima D']],
+    ['D7', ['Lá', 'Ré', 'Sol', 'Dó'], ['baixo D', 'setima D']],
     ['G/B', ['Ré', 'Sol', 'Dó'], ['contrabaixo G', 'maior G']],
     ['C/E', ['Sol', 'Dó', 'Fá'], ['contrabaixo C', 'maior C']],
     ['F7M/C', ['Sol', 'Dó', 'Fá', 'Si♭'], ['baixo C', 'maior F']],
@@ -35,21 +35,49 @@ describe('BaixosTrecho', () => {
     expect(d.botoes).toBe(linhas.length * 5);
   });
 
-  it('na borda da sanfona, não inventa linha', () => {
-    expect(desenhar('C', { baixos: [{ row: 'baixo', note: 'G#' }], teclas: [] }).linhas).toEqual(['Sol♯', 'Dó♯']);
-    expect(desenhar('C', { baixos: [{ row: 'baixo', note: 'Cb' }], teclas: [] }).linhas).toEqual(['Sol♭', 'Dó♭']);
+  it.each([
+    ['D', ['Lá', 'Ré', 'Sol', 'Dó']],
+    ['A', ['Mi', 'Lá', 'Ré', 'Sol', 'Dó']],
+    ['E', ['Si', 'Mi', 'Lá', 'Ré', 'Sol', 'Dó']],
+    ['Eb', ['Dó', 'Fá', 'Si♭', 'Mi♭', 'Lá♭']],
+  ])('longe do Dó (%s): o trecho vai até a linha do Dó, com o furinho', (simbolo, linhas) => {
+    const d = desenhar(simbolo);
+    expect(d.linhas).toEqual(linhas);
+    expect(d.container.querySelectorAll('[data-botao="baixo C"] .bx-furinho')).toHaveLength(1);
+    expect(d.container.querySelectorAll('.bx-furinho')).toHaveLength(1);
   });
 
-  it('furinho do Dó só quando o Dó está no trecho, também com ele aceso', () => {
-    expect(desenhar('G').container.querySelectorAll('.bx-furinho')).toHaveLength(1);
+  it('na borda da sanfona, não inventa linha', () => {
+    const agudo = desenhar('C', { baixos: [{ row: 'baixo', note: 'G#' }], teclas: [] }).linhas;
+    expect([agudo[0], agudo.at(-1), agudo.length]).toEqual(['Sol♯', 'Dó', 9]);
+    const grave = desenhar('C', { baixos: [{ row: 'baixo', note: 'Cb' }], teclas: [] }).linhas;
+    expect([grave[0], grave.at(-1), grave.length]).toEqual(['Dó', 'Dó♭', 8]);
+  });
+
+  it('o nome Dó fica destacado, e o furinho aparece também com ele aceso', () => {
+    for (const simbolo of ['C', 'E', 'Ab']) {
+      const destacados = [...desenhar(simbolo).container.querySelectorAll('.bt-nome.is-do')];
+      expect(destacados.map((t) => t.textContent)).toEqual(['Dó']);
+    }
     expect(desenhar('C').container.querySelectorAll('.is-on .bx-furinho')).toHaveLength(1);
-    expect(desenhar('A').container.querySelectorAll('.bx-furinho')).toHaveLength(0);
+  });
+
+  it.each([
+    ['C', []],
+    ['D', []],
+    ['A', ['baixo E']],
+    ['E', ['baixo E']],
+    ['Eb', ['baixo Ab']],
+    ['Ab', ['baixo Ab']],
+  ])('marcas ✕ do Lá♭ e do Mi quando estão no trecho: %s → %j', (simbolo, marcas) => {
+    const xs = [...desenhar(simbolo).container.querySelectorAll('.bx-x')];
+    expect(xs.map((x) => x.closest('.bx-botao')!.getAttribute('data-botao'))).toEqual(marcas);
   });
 
   it('usa a correção de quem toca', () => {
     const d = desenhar('Am7', { baixos: [{ row: 'baixo', note: 'A' }, { row: 'menor', note: 'A' }], teclas: [57] });
     expect(d.acesos).toEqual(['baixo A', 'menor A']);
-    expect(d.linhas).toEqual(['Mi', 'Lá', 'Ré']);
+    expect(d.linhas).toEqual(['Mi', 'Lá', 'Ré', 'Sol', 'Dó']);
   });
 
   it('mesma orientação do desenho completo: fileiras e notas na mesma ordem', () => {

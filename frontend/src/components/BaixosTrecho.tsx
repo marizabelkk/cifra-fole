@@ -2,6 +2,7 @@
  * Trecho dos baixos da sanfona: versão pequena de BaixosSanfona, só para ver. Mesma
  * orientação (visão de quem toca) e mesma inclinação das fileiras, mas só com as linhas
  * dos botões apertados, mais uma acima e uma abaixo, e o nome da nota ao lado de cada linha.
+ * A linha do Dó, com o furinho, aparece sempre, como referência.
  *
  * Só desenho: os botões e a janela de linhas vêm de accordion.ts (ou de uma correção).
  */
@@ -21,6 +22,10 @@ const PITCH = 22;
 const SHIFT = 5.5; // mesma inclinação do desenho completo (11 em 44)
 const PAD = 13;
 const NOME = 34; // espaço do nome da nota, à direita
+const X = 3; // metade da marca ✕
+
+/** Botões com a marca ✕ na fileira do baixo, como nas telas de referência (docs). */
+const MARCADOS = ['Ab', 'E'];
 
 export function BaixosTrecho({ basses, apertados }: Props) {
   const rows = drawingRows(basses);
@@ -56,11 +61,21 @@ export function BaixosTrecho({ basses, apertados }: Props) {
                 {row === 'baixo' && FURINHO.includes(notes[column]) && (
                   <circle className="bx-furinho" cx={cx} cy={cy} r={3} />
                 )}
+                {row === 'baixo' && MARCADOS.includes(notes[column]) && (
+                  <path
+                    className="bx-x"
+                    d={`M${cx - X} ${cy - X}L${cx + X} ${cy + X}M${cx + X} ${cy - X}L${cx - X} ${cy + X}`}
+                  />
+                )}
               </g>
             );
           })}
           <text
-            className={'bt-nome' + (apertados.some((b) => b.column === column) ? ' is-on' : '')}
+            className={
+              'bt-nome' +
+              (apertados.some((b) => b.column === column) ? ' is-on' : '') +
+              (FURINHO.includes(notes[column]) ? ' is-do' : '')
+            }
             x={fim + R + 6}
             y={PAD + i * PITCH + (rows.length - 1) * SHIFT + 4}
           >

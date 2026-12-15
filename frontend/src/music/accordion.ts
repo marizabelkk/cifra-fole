@@ -343,13 +343,16 @@ export function pressedButtons(f: AccordionFingering): Press[] {
 
 /**
  * Colunas do desenho compacto dos baixos: da menor à maior coluna apertada, mais uma de
- * cada lado, sem passar da borda da sanfona. Sem botão apertado, nenhuma.
+ * cada lado, sem passar da borda da sanfona, e sempre até a coluna do Dó (a do furinho,
+ * referência para achar os botões). Sem botão apertado, nenhuma.
  */
 export function columnWindow(basses: BassCount, pressed: { column: number }[]): number[] {
   if (pressed.length === 0) return [];
   const cols = pressed.map((p) => p.column);
-  const first = Math.max(0, Math.min(...cols) - 1);
-  const last = Math.min(LAYOUTS[basses].columns.length - 1, Math.max(...cols) + 1);
+  const { columns } = LAYOUTS[basses];
+  const c = columns.indexOf('C');
+  const first = Math.min(c, Math.max(0, Math.min(...cols) - 1));
+  const last = Math.max(c, Math.min(columns.length - 1, Math.max(...cols) + 1));
   return Array.from({ length: last - first + 1 }, (_, i) => first + i);
 }
 

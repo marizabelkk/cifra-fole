@@ -1145,10 +1145,16 @@ select.campo {
   fill: var(--ink);
   font-weight: 700;
 }
+/* Dó: a linha de referência, para achar rápido */
+.bt-nome.is-do {
+  fill: var(--primary);
+  font-weight: 700;
+}
 .baixos-trecho .bx-anel {
   stroke-width: 2.5;
 }
-.bx-botao.is-on .bx-furinho {
+.bx-botao.is-on .bx-furinho,
+.bx-botao.is-on .bx-x {
   stroke: var(--on-primary);
 }
 /* Celular: a área dos baixos rola na vertical */
