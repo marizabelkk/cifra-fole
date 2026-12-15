@@ -1,9 +1,8 @@
 /**
- * Baixos da sanfona (mão esquerda) desenhados como na sanfona de quem toca:
- * uma linha por nota, de cima para baixo na ordem de LAYOUTS (accordion.ts), e
- * 5 botões por nota em diagonal. Da esquerda para o lado do fole:
- * sétima, menor, maior, baixo, contrabaixo. Cada fileira fica um
- * pouco mais alta que a da direita no desenho visto por quem toca.
+ * Baixos da sanfona (mão esquerda) na visão de quem toca: uma linha por nota,
+ * de baixo para cima na ordem de LAYOUTS (accordion.ts), e 5 botões por nota
+ * em diagonal. Da esquerda para o lado do fole: sétima, menor, maior, baixo,
+ * contrabaixo. Cada fileira fica um pouco mais baixa que a da direita.
  *
  * Só desenho: QUAIS botões apertar vem de accordion.ts (ou de uma correção).
  * Sempre mostra todas as notas; no celular a área rola na vertical.
@@ -30,7 +29,7 @@ interface Props {
 
 const PITCH = 44; // distância entre botões (unidades do SVG)
 const R = 18; // raio do botão (36 de diâmetro)
-const SHIFT = 11; // quanto cada fileira desce em relação à da esquerda
+const SHIFT = 11; // quanto cada fileira sobe em relação à da esquerda
 const PAD = 26;
 
 /** Fileiras da esquerda para o lado do fole. */
@@ -72,12 +71,14 @@ export function nomeLongo(row: Row, columnNote: string): string {
 
 /** Botões marcados na fileira do baixo, por modelo. */
 const FURINHO = ['C'];
-const MARCADOS = ['Eb', 'E']; // posições 5 e 12, com o Dó na posição 8
+const MARCADOS = ['Eb', 'E']; // de cima para baixo: Mi na 5ª, Dó na 9ª, Mi♭ na 12ª
 
 export function BaixosSanfona({ basses, apertados, alternativo = null, onToggle }: Props) {
   const layout = LAYOUTS[basses];
   const rows = drawingRows(basses);
   const notes = layout.columns;
+  // Visão de quem toca: a primeira nota de LAYOUTS fica embaixo.
+  const linha = (column: number) => notes.length - 1 - column;
   const marcadosTexto = MARCADOS.map(ptNote).join(' e ');
   const width = PAD * 2 + (rows.length - 1) * PITCH;
   const height = PAD * 2 + (notes.length - 1) * PITCH + (rows.length - 1) * SHIFT;
@@ -91,7 +92,7 @@ export function BaixosSanfona({ basses, apertados, alternativo = null, onToggle 
   useLayoutEffect(() => {
     const area = areaRef.current;
     if (!area || area.scrollHeight <= area.clientHeight || apertados.length === 0) return;
-    const ys = apertados.map((b) => b.column);
+    const ys = apertados.map((b) => linha(b.column));
     const meio = (Math.min(...ys) + Math.max(...ys)) / 2;
     const frac = (PAD + meio * PITCH) / height;
     area.scrollTop = Math.max(0, frac * area.scrollHeight - area.clientHeight / 2);
@@ -101,9 +102,8 @@ export function BaixosSanfona({ basses, apertados, alternativo = null, onToggle 
 
   const botao = (row: Row, rowIndex: number, column: number) => {
     const cx = PAD + rowIndex * PITCH;
-    // Na perspectiva de quem toca, as fileiras sobem em direção à direita.
-    // Os botões de cada fileira descem para a esquerda, como no instrumento.
-    const cy = PAD + column * PITCH + (rows.length - 1 - rowIndex) * SHIFT;
+    // Na perspectiva de quem toca, as fileiras descem em direção à direita.
+    const cy = PAD + linha(column) * PITCH + rowIndex * SHIFT;
     const on = isOn(row, column);
     const alt = !on && isAlt(row, column);
     const note = notes[column];
