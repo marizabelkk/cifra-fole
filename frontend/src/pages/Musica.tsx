@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { AreaComCartao } from '../components/CartaoAcorde';
 import { Cifra } from '../components/Cifra';
 import { Icon } from '../components/Icon';
+import { LinkArtista } from '../components/LinkArtista';
 import { PainelAcorde } from '../components/PainelAcorde';
 import { PlayerVideo } from '../components/PlayerVideo';
 import { useSettings } from '../app/settings';
@@ -189,7 +190,9 @@ function MusicaAberta({ song }: { song: Song }) {
       <header className="musica-topo">
         <div>
           <p className="overline">
-            {[song.estilo, song.artista].filter(Boolean).join(' · ')}
+            {song.estilo}
+            {song.estilo && song.artista.trim() && ' · '}
+            {song.artista.trim() && <LinkArtista nome={song.artista} />}
           </p>
           <h1 className="title-1">{song.titulo}</h1>
         </div>

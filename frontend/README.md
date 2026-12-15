@@ -7,7 +7,7 @@ Como rodar: veja o README da raiz (`npm install`, `npm run dev`, `npm test`).
 src/
   app/         rotas, layout, preferências (tema, instrumento, tamanho da letra), hooks
   pages/       Biblioteca (/), Musica (/musica/:id), EditarMusica (/nova, /musica/:id/editar),
-               Acordes (/acordes), Entrar (/entrar)
+               Artista (/artista/:nome), Acordes (/acordes), Entrar (/entrar)
   components/  desenhos dos acordes, cifra, cabeçalho, busca de vídeo, avisos
   music/       lógica musical pura, sem React, toda com testes:
     sanitize.ts    limpa caracteres invisíveis

@@ -14,6 +14,7 @@ import { keyUsesFlats, songOriginalKey, transposeChord, transposeKey } from './t
 export interface MusicaComCifra {
   id: string;
   titulo: string;
+  artista?: string;
   tom: string;
   texto: string;
   transposicao?: number;
@@ -22,6 +23,7 @@ export interface MusicaComCifra {
 export interface MusicaDoAcorde {
   id: string;
   titulo: string;
+  artista?: string;
 }
 
 export interface AcordeDasMusicas {
@@ -66,7 +68,7 @@ export function juntarAcordes(songs: MusicaComCifra[]): AcordeDasMusicas[] {
       if (!g) grupos.set(id, (g = { porNome: new Map(), musicas: new Map() }));
       if (!g.porNome.has(nome)) g.porNome.set(nome, new Set());
       g.porNome.get(nome)!.add(song.id);
-      g.musicas.set(song.id, { id: song.id, titulo: song.titulo });
+      g.musicas.set(song.id, { id: song.id, titulo: song.titulo, artista: song.artista });
     }
   }
   const lista: AcordeDasMusicas[] = [...grupos].map(([id, g]) => ({

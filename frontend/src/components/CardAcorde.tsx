@@ -14,6 +14,7 @@ import type { AcordeDasMusicas } from '../music/meusAcordes';
 import { BaixosTrecho } from './BaixosTrecho';
 import { DiagramaViolao } from './DiagramaViolao';
 import { Icon } from './Icon';
+import { LinkArtista } from './LinkArtista';
 import { TecladoMaoDireita } from './TecladoMaoDireita';
 
 const MUSICAS_VISIVEIS = 3;
@@ -116,6 +117,12 @@ export function CardAcorde({ acorde, instrumento, basses, sabido, onAlternarSabi
           <span key={m.id}>
             {i > 0 && ', '}
             <Link to={`/musica/${m.id}`}>{m.titulo}</Link>
+            {m.artista?.trim() && (
+              <>
+                {' · '}
+                <LinkArtista nome={m.artista} />
+              </>
+            )}
           </span>
         ))}
         {resto > 0 && ` e mais ${resto}`}

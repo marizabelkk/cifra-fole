@@ -8,6 +8,7 @@ import { Biblioteca } from '../pages/Biblioteca';
 import { Musica } from '../pages/Musica';
 import { EditarMusica } from '../pages/EditarMusica';
 import { Acordes } from '../pages/Acordes';
+import { Artista } from '../pages/Artista';
 import { Entrar } from '../pages/Entrar';
 import { aoExpirarSessao, useUsuario } from '../storage/sessao';
 
@@ -43,6 +44,7 @@ export function AppRoutes() {
       >
         <Route path="/" element={<Biblioteca />} />
         <Route path="/acordes" element={<Acordes />} />
+        <Route path="/artista/:nome" element={<Artista />} />
         <Route path="/nova" element={<EditarMusica />} />
         <Route path="/musica/:id" element={<Musica />} />
         <Route path="/musica/:id/editar" element={<EditarMusica />} />
