@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes } from '../app/App';
 import { SettingsProvider } from '../app/settings';
+import { correcoesRepository } from '../storage/correcoesRepository';
 import type { Song } from '../storage/songRepository';
 
 function song(id: string, titulo: string, tom: string, acordes: string, transposicao = 0): Song {
@@ -115,11 +116,26 @@ describe('aba Acordes', () => {
     await abrirAcordes();
     const card = () => cardDe('D7');
     expect(within(card()).getByRole('img', { name: /^Teclado:/ })).toBeInTheDocument();
-    expect(within(card()).getByText(/Baixo Ré/)).toBeInTheDocument();
+    expect(within(card()).getByRole('img', { name: 'Trecho dos baixos. Apertar: Baixo Ré, Sétima Ré.' })).toBeInTheDocument();
+    expect(within(card()).getByText(/Baixo Ré \+ Ré7/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Violão' }));
     expect(within(card()).getByRole('img', { name: /^Violão, D7/ })).toBeInTheDocument();
     expect(within(card()).queryByRole('img', { name: /^Teclado:/ })).toBeNull();
+    expect(within(card()).queryByRole('img', { name: /^Trecho dos baixos/ })).toBeNull();
+  });
+
+  it('modo Sanfona: o trecho e o texto dos baixos usam a correção de quem toca', async () => {
+    await correcoesRepository.salvar('sanfona', 'D7', {
+      baixos: [{ row: 'contrabaixo', note: 'Bb' }, { row: 'maior', note: 'D' }],
+      teclas: [60],
+    });
+    await abrirAcordes();
+    const card = within(cardDe('D7'));
+    expect(
+      await card.findByRole('img', { name: 'Trecho dos baixos. Apertar: Contrabaixo Ré, Maior Ré.' }),
+    ).toBeInTheDocument();
+    expect(card.getByText(/Contrabaixo Ré \+ Ré maior/)).toBeInTheDocument();
   });
 
   it('clicar no nome abre o painel completo do acorde, e Esc fecha', async () => {

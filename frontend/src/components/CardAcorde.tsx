@@ -1,16 +1,17 @@
 /**
  * Card de um acorde na aba Acordes: nome (ou nomes enarmônicos), descrição,
  * desenho do instrumento escolhido, músicas que usam e "Já sei".
- * Sanfona: teclado pequeno + texto dos baixos, com a correção de quem toca se houver.
+ * Sanfona: teclado pequeno, trecho dos baixos e o texto, com a correção de quem toca se houver.
  */
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useCorrecoes } from '../app/correcoes';
 import type { Instrumento } from '../app/settings';
-import { accordionFingering, rightHandKeys, type BassCount } from '../music/accordion';
+import { accordionFingering, pressedButtons, rightHandKeys, shortDescription, type BassCount } from '../music/accordion';
 import { chordNotes, describeChord, parseChord, prettySymbol, ptNote } from '../music/chords';
 import { guitarShapeFor } from '../music/guitar';
 import type { AcordeDasMusicas } from '../music/meusAcordes';
+import { BaixosTrecho } from './BaixosTrecho';
 import { DiagramaViolao } from './DiagramaViolao';
 import { Icon } from './Icon';
 import { TecladoMaoDireita } from './TecladoMaoDireita';
@@ -49,11 +50,13 @@ export function CardAcorde({ acorde, instrumento, basses, sabido, onAlternarSabi
     const chord = parseChord(simbolo);
     if (!chord) return null;
     const keys = rightHandKeys(chord, basses, correcao);
+    const digitacao = accordionFingering(chord, basses, correcao);
     return {
       descricao: describeChord(chord),
       notas: chordNotes(chord).map(ptNote),
       shape: guitarShapeFor(chord, correcaoViolao),
-      baixos: accordionFingering(chord, basses, correcao).description,
+      baixos: shortDescription(digitacao),
+      apertados: pressedButtons(digitacao),
       keys,
       teclas: keys.map((k) => ptNote(k.note)),
     };
@@ -98,7 +101,9 @@ export function CardAcorde({ acorde, instrumento, basses, sabido, onAlternarSabi
               <TecladoMaoDireita keys={info.keys} />
               <p className="card-acorde-legenda">
                 <strong>Teclas:</strong> {info.teclas.join(', ')}
-                <br />
+              </p>
+              <BaixosTrecho basses={basses} apertados={info.apertados} />
+              <p className="card-acorde-legenda">
                 <strong>Baixos:</strong> {info.baixos}
               </p>
             </>
