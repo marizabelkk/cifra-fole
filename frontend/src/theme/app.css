@@ -2149,7 +2149,8 @@ body:has(.player-topo.is-min) .gaveta {
   color: var(--ink-muted);
   font: var(--text-label);
 }
-.alternador button[aria-pressed='true'] {
+.alternador button[aria-pressed='true'],
+.acordes-barra .instrumento button[aria-pressed='true'] {
   background: var(--primary);
   color: var(--on-primary);
 }
