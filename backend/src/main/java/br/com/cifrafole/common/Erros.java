@@ -13,6 +13,9 @@ public final class Erros {
 	public static final String TIPO_NAO_SUPORTADO = "tipo_nao_suportado";
 	public static final String CORPO_GRANDE_DEMAIS = "corpo_grande_demais";
 	public static final String MUITAS_TENTATIVAS = "muitas_tentativas";
+	public static final String LIMITE_BUSCAS = "limite_buscas";
+	public static final String COTA_YOUTUBE = "cota_youtube";
+	public static final String YOUTUBE_INDISPONIVEL = "youtube_indisponivel";
 	public static final String ERRO_INTERNO = "erro_interno";
 
 	private Erros() {

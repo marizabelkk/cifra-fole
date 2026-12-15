@@ -17,13 +17,15 @@ import org.springframework.validation.annotation.Validated;
  * @param corsOrigins domínios do front que podem chamar a API pelo navegador (CORS_ORIGIN)
  * @param jwt         assinatura e validade dos tokens
  * @param limite      limite de tentativas no login e no cadastro
+ * @param youtube     busca de vídeos (YouTube Data API v3)
  */
 @Validated
 @ConfigurationProperties("cifrafole")
 public record CifrafoleProperties(
 		@NotEmpty List<String> corsOrigins,
 		@Valid @NotNull Jwt jwt,
-		@Valid @NotNull @DefaultValue Limite limite) {
+		@Valid @NotNull @DefaultValue Limite limite,
+		@Valid @NotNull @DefaultValue Youtube youtube) {
 
 	/**
 	 * @param secret     chave HS256 (JWT_SECRET), com pelo menos 32 bytes
@@ -47,5 +49,18 @@ public record CifrafoleProperties(
 			@DefaultValue("5") @Positive int porEmail,
 			@DefaultValue("20") @Positive int porIp,
 			@DefaultValue("1m") @NotNull Duration janela) {
+	}
+
+	/**
+	 * @param chave        YOUTUBE_API_KEY; vazia, a API sobe e só a busca fica indisponível
+	 * @param url          endereço da API do YouTube (trocado nos testes)
+	 * @param buscasPorDia buscas novas por pessoa em 24 horas (as do cache não contam)
+	 * @param cache        por quanto tempo um resultado é reaproveitado
+	 */
+	public record Youtube(
+			@DefaultValue("") @NotNull String chave,
+			@DefaultValue("https://www.googleapis.com/youtube/v3") @NotNull String url,
+			@DefaultValue("30") @Positive int buscasPorDia,
+			@DefaultValue("7d") @NotNull Duration cache) {
 	}
 }

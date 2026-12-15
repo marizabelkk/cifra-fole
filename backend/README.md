@@ -61,6 +61,7 @@ src/main/java/br/com/cifrafole/
   repertorio/ repertórios                                   (etapa 3)
   correcao/ acorde/ configuracao/ importacao/
             correções, acordes sabidos, preferências, importação (etapa 4)
+  youtube/  busca de vídeos (YouTube Data API v3)
   ocr/      OcrController, GeminiClient                     (fase 3)
 ```
 
@@ -82,6 +83,9 @@ Nunca há stack trace nem detalhe interno na resposta.
 | `corpo_grande_demais` | 413 | Corpo da requisição acima de 512 KB (3 MB em `/api/importar`) |
 | `tipo_nao_suportado` | 415 | Corpo que não é `application/json` |
 | `muitas_tentativas` | 429 | Passou do limite de tentativas de login ou cadastro (vem com `Retry-After`) |
+| `limite_buscas` | 429 | A pessoa passou de 30 buscas de vídeo em 24 horas |
+| `cota_youtube` | 503 | Cota diária de buscas do YouTube esgotada |
+| `youtube_indisponivel` | 503 | Sem `YOUTUBE_API_KEY`, ou o YouTube não respondeu |
 | `erro_interno` | 500 | Erro inesperado (fica no log do servidor) |
 
 ## Modelo de dados
@@ -164,6 +168,7 @@ Os botões dos baixos são guardados como no front: fileira (`contrabaixo`, `bai
 | PUT / DELETE | `/api/acordes-sabidos?simbolo=` | Marca e desmarca (204) | 4 ✓ |
 | GET / PUT | `/api/configuracoes` | Preferências (GET dá 204 se ainda não há) | 4 ✓ |
 | POST | `/api/importar` | Leva o localStorage para a conta, em lotes de até 50 músicas, sem duplicar | 4 ✓ |
+| GET | `/api/youtube/busca?q=` | Até 5 vídeos do YouTube para a música | ✓ |
 | POST | `/api/ocr` | Imagem → texto da cifra | fase 3 |
 
 ## Músicas e repertórios
@@ -278,6 +283,26 @@ POST /api/importar
 - Tudo é gravado com `INSERT … ON CONFLICT`, então dois envios ao mesmo tempo (duas abas)
   também não duplicam.
 
+## Busca de vídeos do YouTube
+
+```
+GET /api/youtube/busca?q=Meu xote Fulano
+→ 200 [{"youtubeId": "...", "titulo": "...", "canal": "...", "miniatura": "https://i.ytimg.com/...",
+        "duracao": "4:12"}]
+```
+
+- Só com login; `q` de 2 a 200 caracteres. Só vídeos que podem tocar fora do YouTube.
+- Cada busca nova usa uma `search.list` (cota pequena, cerca de 100 por dia para o app todo) e
+  uma `videos.list` para as durações dos 5 vídeos (cota geral). Se a das durações falhar, os
+  vídeos vêm com `duracao: null`, e a próxima consulta igual tenta só ela de novo.
+- **Cache** de 7 dias (até 500 consultas), sem diferenciar maiúsculas, acentos e espaços.
+- **Limite** de 30 buscas novas por pessoa em 24 horas; as do cache não contam.
+- **Cota esgotada**: `cota_youtube`, sem chamar o YouTube até a meia-noite do Pacífico. O que
+  está no cache continua funcionando.
+- Cache e contagens ficam em memória e zeram quando a API reinicia.
+- `titulo` e `canal` são texto puro (os códigos HTML do YouTube são convertidos); quem mostra
+  deve escapar. IDs fora do formato e miniaturas de outros domínios são descartados.
+
 ## Como o front se liga
 
 `frontend/src/storage/` tem um repositório por tipo de dado (`songRepository`,
@@ -301,7 +326,8 @@ interface. A cada chamada, com login entra a implementação que chama esta API 
 Listadas em `.env.example`: `DATABASE_URL` (formato JDBC), `DATABASE_USER`,
 `DATABASE_PASSWORD`, `CORS_ORIGIN` (um ou mais domínios, separados por vírgula), `PORT`
 (local: 18080) e `JWT_SECRET` (32+ bytes aleatórios: `openssl rand -base64 48`; sem ela a
-API não sobe). Na fase 3, `GEMINI_API_KEY`. Nenhuma chave vai para o repositório.
+API não sobe) e `YOUTUBE_API_KEY` (opcional; o passo a passo para criar está no
+`.env.example`). Na fase 3, `GEMINI_API_KEY`. Nenhuma chave vai para o repositório.
 
 ## Login e tokens
 

@@ -1382,6 +1382,117 @@ body {
   font-size: 13px;
 }
 
+/* Sugestões de vídeo */
+.busca-video {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.busca-video-acao {
+  display: flex;
+  gap: var(--space-2);
+}
+.busca-video .botao:disabled {
+  color: var(--ink-muted);
+  background: var(--surface-sunken);
+  cursor: not-allowed;
+}
+.videos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.video-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.video-card.is-active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+.video-escolher {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--touch);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+}
+.video-escolher > svg {
+  flex: none;
+  color: var(--chord);
+}
+.video-miniatura {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 112px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  color: var(--ink-muted);
+}
+.video-miniatura img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.video-duracao {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--panel-deep);
+  color: var(--on-panel-deep);
+  font: 600 12px/1.4 var(--font-sans);
+}
+.video-textos {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.video-titulo {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font: var(--text-label);
+}
+.video-canal {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-muted);
+  font: var(--text-body-sm);
+  font-size: 13px;
+}
+@media (max-width: 560px) {
+  .busca-video-acao {
+    flex-direction: column;
+  }
+  .video-miniatura {
+    width: 88px;
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* Player do YouTube                                                   */
 /* ------------------------------------------------------------------ */

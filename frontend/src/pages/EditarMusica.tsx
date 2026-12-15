@@ -6,6 +6,7 @@
  */
 import { useDeferredValue, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { BuscaVideo } from '../components/BuscaVideo';
 import { Icon } from '../components/Icon';
 import { lyricLineCount, parseSheet } from '../music/parser';
 import { prettySymbol } from '../music/chords';
@@ -280,28 +281,37 @@ export function EditarMusica() {
             <label className="rotulo" htmlFor="campo-youtube">
               Link do YouTube <span className="opcional">(opcional)</span>
             </label>
-            <input
-              id="campo-youtube"
-              className={'campo' + (erroVideo ? ' campo-erro' : '')}
-              type="url"
-              inputMode="url"
-              autoComplete="off"
-              placeholder="https://youtu.be/…"
-              value={youtube}
-              onChange={(e) => setYoutube(e.target.value)}
-              onBlur={() => setYoutubeTocado(true)}
-              aria-invalid={erroVideo ? true : undefined}
-              aria-describedby={erroVideo ? 'erro-youtube' : 'dica-youtube'}
-            />
-            {erroVideo ? (
-              <p id="erro-youtube" className="erro-campo" role="alert">
-                {erroVideo}
-              </p>
-            ) : (
-              <p id="dica-youtube" className="dica">
-                Para tocar junto com o vídeo. Aceita links de youtube.com, youtu.be e Shorts.
-              </p>
-            )}
+            <BuscaVideo
+              titulo={titulo}
+              artista={artista}
+              escolhido={video.ok ? video.id : null}
+              onEscolher={(youtubeId) => setYoutube(youtubeShortUrl(youtubeId))}
+              ajuda={
+                erroVideo ? (
+                  <p id="erro-youtube" className="erro-campo" role="alert">
+                    {erroVideo}
+                  </p>
+                ) : (
+                  <p id="dica-youtube" className="dica">
+                    Para tocar junto com o vídeo. Aceita links de youtube.com, youtu.be e Shorts.
+                  </p>
+                )
+              }
+            >
+              <input
+                id="campo-youtube"
+                className={'campo' + (erroVideo ? ' campo-erro' : '')}
+                type="url"
+                inputMode="url"
+                autoComplete="off"
+                placeholder="https://youtu.be/…"
+                value={youtube}
+                onChange={(e) => setYoutube(e.target.value)}
+                onBlur={() => setYoutubeTocado(true)}
+                aria-invalid={erroVideo ? true : undefined}
+                aria-describedby={erroVideo ? 'erro-youtube' : 'dica-youtube'}
+              />
+            </BuscaVideo>
           </div>
         </div>
 

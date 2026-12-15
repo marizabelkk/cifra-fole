@@ -48,3 +48,8 @@ cifrafole:
     por-email: 5
     por-ip: 20
     janela: 1m
+  # Sugestão de vídeos. Sem a chave, só a busca fica indisponível.
+  youtube:
+    chave: ${YOUTUBE_API_KEY:}
+    buscas-por-dia: 30
+    cache: 7d
