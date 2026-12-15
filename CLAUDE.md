@@ -52,4 +52,5 @@ Não adiante trabalho de fases futuras sem eu pedir.
 - Antes de mudanças grandes, mostre um plano curto e espere aprovação.
 - Escreva testes para tudo em `music/`. Rode `npm test` e `npm run build` antes de dizer que terminou.
 - Segredos só em variáveis de ambiente. Mantenha o `.env.example` atualizado e nunca faça commit de `.env`.
+- Faça commit ao fim de cada etapa ou funcionalidade pronta, com os testes e o build passando, sem eu precisar pedir. Confira antes que nenhum `.env` ou `.env.local` entra.
 - Mudanças pequenas e focadas. Não refatore o que não foi pedido.
