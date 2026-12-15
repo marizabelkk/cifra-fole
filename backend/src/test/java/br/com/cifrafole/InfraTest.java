@@ -1,6 +1,7 @@
 package br.com.cifrafole;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -10,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.context.support.WithMockUser;
 
@@ -26,6 +28,25 @@ class InfraTest extends IntegrationTest {
 				.andExpect(jsonPath("$.status").value("UP"))
 				// Sem detalhes do banco ou do disco para quem está de fora.
 				.andExpect(jsonPath("$.components").doesNotExist());
+	}
+
+	/** É o que o front consulta para saber se o servidor gratuito já acordou. */
+	@Test
+	void livenessEPublicoEOFrontConsegueLer() throws Exception {
+		mvc.perform(get("/actuator/health/liveness").header("Origin", "http://localhost:5173"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("UP"))
+				.andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"));
+	}
+
+	/** A mensagem do erro vai para o log: não pode levar os dados da linha. */
+	@Test
+	void erroDoBancoNaoTrazOsDadosDaLinha() {
+		String sql = "insert into usuario (id, nome, email, senha_hash) values (gen_random_uuid(), 'Ana', ?, 'x')";
+		jdbc.update(sql, "segredo@exemplo.com");
+		assertThatThrownBy(() -> jdbc.update(sql, "segredo@exemplo.com"))
+				.isInstanceOf(DuplicateKeyException.class)
+				.hasMessageNotContaining("segredo@exemplo.com");
 	}
 
 	@Test

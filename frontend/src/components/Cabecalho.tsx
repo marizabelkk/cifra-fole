@@ -43,8 +43,9 @@ function Conta() {
       </Link>
     );
   }
-  const sairDaConta = async () => {
-    await sair();
+  const sairDaConta = () => {
+    // A saída vale na hora neste aparelho; avisar o servidor (que pode estar dormindo) não segura a tela.
+    void sair();
     navigate('/');
   };
   return (

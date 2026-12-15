@@ -21,6 +21,8 @@ export function fakeApi(rotas: Record<string, Rota>) {
   const chamadas: Chamada[] = [];
   const fetchMock = vi.fn(async (url: string, init: RequestInit = {}) => {
     const u = new URL(url, 'http://api.test');
+    // "O servidor está de pé?": responde que sim, sem contar como chamada do teste.
+    if (u.pathname === '/actuator/health/liveness') return new Response('{"status":"UP"}', { status: 200 });
     const headers = new Headers(init.headers);
     const c: Chamada = {
       method: init.method ?? 'GET',

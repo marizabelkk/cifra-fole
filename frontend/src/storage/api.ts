@@ -18,6 +18,7 @@ import {
   sessaoExpirou,
   type RespostaAuth,
 } from './sessao';
+import { ServidorForaDoAr, esperarServidor, esquecerServidor, servidorRespondeu } from './servidor';
 
 export const API_URL = String(import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
 
@@ -33,14 +34,36 @@ export class ApiError extends Error {
 }
 
 const SEM_CONEXAO = 'Não foi possível falar com o servidor. Confira a internet e tente de novo.';
+const DORMINDO = 'O servidor ainda não respondeu. Espere um minuto e tente de novo.';
+
+/** Espera a API estar de pé (o servidor gratuito dorme sem uso). Ver `servidor.ts`. */
+async function acordar(): Promise<void> {
+  try {
+    await esperarServidor(API_URL);
+  } catch (e) {
+    const dormindo = e instanceof ServidorForaDoAr && e.motivo === 'servidor_dormindo';
+    throw new ApiError(0, dormindo ? 'servidor_dormindo' : 'sem_conexao', dormindo ? DORMINDO : SEM_CONEXAO);
+  }
+}
+
+/** Começa a acordar o servidor sem esperar: quem abre a tela de entrar vai precisar dele. */
+export function acordarServidor(): void {
+  acordar().catch(() => {
+    /* quem enviar o formulário recebe o erro */
+  });
+}
 
 async function enviar(caminho: string, init: RequestInit = {}, token?: string): Promise<Response> {
   const headers = new Headers(init.headers);
   if (init.body !== undefined && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   if (token) headers.set('Authorization', `Bearer ${token}`);
+  await acordar();
   try {
-    return await fetch(API_URL + caminho, { ...init, headers });
+    const res = await fetch(API_URL + caminho, { ...init, headers });
+    servidorRespondeu();
+    return res;
   } catch {
+    esquecerServidor();
     throw new ApiError(0, 'sem_conexao', SEM_CONEXAO);
   }
 }

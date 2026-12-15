@@ -2487,3 +2487,19 @@ body:has(.player-topo.is-min) .gaveta {
     padding: 0;
   }
 }
+
+/* Servidor gratuito acordando */
+.aviso-servidor {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+.aviso-servidor p {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  background: var(--primary-soft);
+  border-bottom: 1px solid var(--border);
+  color: var(--on-primary-soft);
+  font: var(--text-body-sm);
+  text-align: center;
+}

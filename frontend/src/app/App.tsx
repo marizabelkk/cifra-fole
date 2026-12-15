@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { BrowserRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { AvisoServidor } from '../components/AvisoServidor';
 import { Layout } from './Layout';
 import { SettingsProvider } from './settings';
 import { CorrecoesProvider } from './correcoes';
@@ -56,6 +57,7 @@ export function App() {
     <SettingsProvider>
       <BrowserRouter>
         <VigiaSessao />
+        <AvisoServidor />
         <AppRoutes />
       </BrowserRouter>
     </SettingsProvider>

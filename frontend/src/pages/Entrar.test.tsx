@@ -43,6 +43,8 @@ function musicasNoAparelho(n: number) {
 beforeEach(() => {
   localStorage.clear();
   encerrarSessao();
+  // A tela de entrar já acorda o servidor ao abrir: nenhum teste pode ir à rede de verdade.
+  fakeApi({});
 });
 afterEach(() => vi.unstubAllGlobals());
 

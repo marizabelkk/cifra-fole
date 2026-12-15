@@ -9,6 +9,16 @@ spring:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/cifrafole}
     username: ${DATABASE_USER:cifrafole}
     password: ${DATABASE_PASSWORD:}
+    hikari:
+      # Poucas conexões, e nenhuma mantida ativa à toa: no Neon, o banco dorme quando não há
+      # consultas, e é isso que faz as horas do plano gratuito durarem o mês.
+      maximum-pool-size: 5
+      minimum-idle: 1
+      keepalive-time: 0
+      data-source-properties:
+        # O detalhe dos erros do PostgreSQL traz os valores da linha (ex.: o e-mail repetido).
+        # Fora da mensagem, não vai parar no log.
+        logServerErrorDetail: false
   jpa:
     open-in-view: false
     hibernate:
@@ -39,6 +49,10 @@ management:
   endpoint:
     health:
       show-details: never
+      # /actuator/health confere também o banco. /actuator/health/liveness diz só se a API está
+      # de pé: é o que a Render e o front consultam, para não manter o banco acordado.
+      probes:
+        enabled: true
 
 cifrafole:
   # Domínio(s) do front, separados por vírgula. Só eles podem chamar a API pelo navegador.

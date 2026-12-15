@@ -51,7 +51,7 @@ public class SecurityConfig {
 				.logout(AbstractHttpConfigurer::disable)
 				.requestCache(AbstractHttpConfigurer::disable)
 				.authorizeHttpRequests(a -> a
-						.requestMatchers("/actuator/health", "/error").permitAll()
+						.requestMatchers("/actuator/health", "/actuator/health/liveness", "/error").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/auth/cadastro", "/api/auth/login",
 								"/api/auth/renovar", "/api/auth/sair").permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/youtube/busca").permitAll()

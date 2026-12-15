@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
-import { cadastrar, entrar } from '../storage/api';
+import { acordarServidor, cadastrar, entrar } from '../storage/api';
 import { importarDoAparelho, type Progresso, type ResultadoImportacao } from '../storage/importacao';
 import { temSessao } from '../storage/sessao';
 
@@ -51,6 +51,9 @@ export function Entrar() {
   const [erroImportacao, setErroImportacao] = useState<string | null>(null);
   const [resultado, setResultado] = useState<ResultadoImportacao | null>(null);
   const noAparelho = useMemo(musicasNoAparelho, []);
+
+  // Enquanto a pessoa digita, o servidor gratuito já vai acordando.
+  useEffect(acordarServidor, []);
 
   useEffect(() => {
     document.title = aba === 'entrar' ? 'Entrar · CifraFole' : 'Criar conta · CifraFole';

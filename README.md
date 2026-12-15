@@ -1,66 +1,126 @@
 # CifraFole
 
-App de cifras para violão e sanfona: cole a cifra (formato Cifra Club), veja os acordes
-de violão e os baixos da sanfona (sistema Stradella), transponha o tom e guarde as músicas.
+**Cole a cifra e veja como tocar cada acorde, no violão e na sanfona.**
+
+O CifraFole é um site de cifras para quem toca os dois instrumentos. Para cada acorde da música,
+ele desenha o braço do violão, as teclas da mão direita da sanfona e os botões da mão esquerda
+(80 baixos, sistema Stradella). Dá para transpor o tom, acompanhar com rolagem automática e
+guardar as músicas no aparelho ou na conta.
+
+<!-- TODO: trocar pelo endereço da Vercel depois do deploy -->
+**No ar:** _(link em breve)_
+
+![Cifra de "Sanfona na Varanda" no modo sanfona, com teclas e baixos do acorde F7M/C](docs/imagens/sanfona.png)
+
+## Telas
+
+| Violão | Meus acordes |
+| --- | --- |
+| ![Diagrama do braço do violão](docs/imagens/violao.png) | ![Lista de acordes para aprender](docs/imagens/acordes.png) |
+| **Biblioteca** | **Entrar** |
+| ![Biblioteca de músicas](docs/imagens/biblioteca.png) | ![Tela de entrar](docs/imagens/entrar.png) |
+
+<img src="docs/imagens/celular.png" alt="Cifra no celular, com a gaveta do acorde atual" width="280">
+
+<!-- TODO (opcional): GIF de transpor o tom e tocar num acorde, em docs/imagens/demo.gif -->
+
+## O que ele faz
+
+- **Lê cifras** no formato de acordes em cima da letra, mantendo cada acorde sobre a sílaba certa.
+- **Mostra o acorde nos dois instrumentos**, em desenhos SVG feitos à mão. No caso da sanfona,
+  diz qual baixo e qual botão combinar, e quais notas só a mão direita toca.
+- **Transpõe** de meio em meio tom e recalcula os desenhos.
+- **Aceita correções**: se você toca um acorde de outro jeito, marca a sua versão e ela vale em
+  todas as músicas.
+- **Ajuda a estudar**: lista os acordes que mais aparecem nas suas músicas e ainda faltam aprender.
+- **Busca o vídeo da música** no YouTube e toca ao lado da cifra.
+- **Funciona sem conta**, com tudo no navegador. Com conta, as músicas ficam na nuvem, e o
+  cadastro leva junto o que já estava no aparelho.
+
+## Stack
+
+| Parte | Tecnologias |
+| --- | --- |
+| Front-end | React 18, TypeScript, Vite, React Router, Tonal.js |
+| Back-end | Java 21, Spring Boot 4, Spring Security (JWT), Spring Data JPA, Flyway |
+| Banco | PostgreSQL 17 |
+| Testes | Vitest e Testing Library; JUnit e Testcontainers |
+| Hospedagem | Vercel (front), Render (API, em Docker), Neon (banco) |
+
+## Arquitetura
+
+```mermaid
+flowchart LR
+  N["Navegador<br/>React + lógica musical"] -->|JSON + JWT| A["API<br/>Spring Boot"]
+  N -->|sem conta| L[("localStorage")]
+  A --> B[("PostgreSQL")]
+  A -->|busca de vídeos| Y["YouTube Data API"]
+```
 
 ```
-cifrafole/
-├─ docs/       requisitos, telas e design system (PDF)
-├─ frontend/   fase 1 — React + Vite + TypeScript (pronto)
-└─ backend/    fase 2 — Java + Spring Boot + PostgreSQL (ainda não implementado)
+frontend/   site; toda a lógica musical fica em src/music/
+backend/    API REST: contas, músicas, correções, importação e busca de vídeos
+docs/       requisitos, design system, imagens e guia de deploy
 ```
 
-## Como rodar (fase 1)
+Algumas decisões:
 
-Precisa do Node.js 20 ou mais novo.
+- **A lógica musical fica toda no front**, em funções puras e testadas. A API só guarda dados e
+  nunca interpreta cifras. Por isso o app funciona sem conta.
+- **As telas não sabem de onde vêm os dados.** Os repositórios têm uma interface só, com uma
+  versão para o navegador e outra para a API.
+- **Login com renovação rotativa.** O token de acesso dura 15 minutos e fica só em memória. O de
+  renovação é trocado a cada uso, e reapresentar um já usado derruba aquele login.
+- **Importação que pode ser repetida.** Se a internet cair no meio, tentar de novo não duplica nada.
+- **Cota do YouTube protegida** por cache, limite por pessoa e por IP, e a chave só no servidor.
+- **Servidor gratuito que dorme.** O front percebe, avisa "Acordando o servidor…" e envia o
+  pedido quando a API volta. A imagem Docker grava as classes já carregadas (AppCDS): com 0,1 CPU,
+  a partida caiu de 324 para 103 segundos.
 
-```powershell
+## Como rodar
+
+Precisa de Node.js 22 ou mais novo, JDK 21 e Docker.
+
+**Só o front**, com tudo no navegador:
+
+```bash
 cd frontend
+npm install
+npm run dev          # http://localhost:5173
+```
+
+**Completo**, com contas e nuvem. No Windows, use o Git Bash.
+
+```bash
+# 1. Banco e API
+cd backend
+cp .env.example .env          # preencha DATABASE_PASSWORD e JWT_SECRET
+docker compose up -d          # PostgreSQL na porta 5432
+./mvnw spring-boot:run        # API em http://localhost:18080
+
+# 2. Front, em outro terminal
+cd frontend
+cp .env.example .env.local    # aponta para a API local
 npm install
 npm run dev
 ```
 
-Abra http://localhost:5173. Na primeira vez aparece a música de exemplo "Sanfona na Varanda".
+A `YOUTUBE_API_KEY` é opcional: sem ela, só a busca de vídeos fica indisponível. O
+[.env.example](backend/.env.example) explica como criar cada valor.
 
-Outros comandos, dentro de `frontend/`:
+## Testes
 
-| Comando              | O que faz                                    |
-| -------------------- | -------------------------------------------- |
-| `npm test`           | roda os testes (Vitest) uma vez              |
-| `npm run test:watch` | roda os testes a cada alteração              |
-| `npm run build`      | checa os tipos e gera o site em `dist/`      |
-| `npm run preview`    | serve o `dist/` para conferir antes de publicar |
+São mais de 700, entre front e back.
 
-Para testar no celular na mesma rede Wi-Fi: `npm run dev -- --host` e abra o endereço
-"Network" que aparece no terminal.
+```bash
+cd frontend && npm test && npm run build
+cd backend && ./mvnw test     # sobe um PostgreSQL próprio; precisa do Docker ligado
+```
 
-## O que a fase 1 faz
+## Mais detalhes
 
-- Colar a cifra, limpar caracteres invisíveis (U+200B, BOM, NBSP...) e mostrar a prévia do que foi reconhecido
-- Cifra com fonte monoespaçada, acordes clicáveis e na coluna certa
-- Modo por instrumento (Violão | Sanfona, salvo para todas as músicas). Violão: braço do violão (SVG). Sanfona: teclado de referência da mão direita (SVG com 17 teclas brancas, de Dó3 a Mi5; acordes em posição fundamental com a tônica na oitava 3, inversões respeitam a nota depois da barra, e marcador nas notas que só a mão direita toca) e baixos da mão esquerda (SVG desenhado como a sanfona de 80 baixos: todas as notas, botões em diagonal, furinho no Dó e X em Mi♭ e Mi; no celular a área rola)
-- Acorde atual ("Agora") e próximo ("Depois"). O painel muda quando você toca num acorde. Com a opção "Acompanhar acordes sozinho" (desligada por padrão), durante a rolagem o acorde da linha a 1/3 da tela vira o atual, conferido no máximo 4 vezes por segundo
-- "Este acorde está errado?": no modo Sanfona, marque os botões dos baixos e as teclas certos e salve. A correção fica guardada pelo nome do acorde (ex.: Am7) e vale em todas as músicas, com o selo "Sua versão" e a opção "Voltar ao automático"
-- Transpor meio tom por vez (Tonal.js), com a transposição salva na música
-- Tamanho da letra, rolagem automática, tema claro/escuro
-- Vídeo do YouTube na música (opcional): no computador, o player fica no canto; no celular, no topo. Play e pause só ligam e desligam a rolagem; a velocidade é a do controle, igual a sem vídeo. Rolar com o dedo não é desfeito. Se o dono não permitir o vídeo fora do YouTube, aparece "Abrir no YouTube".
-- Biblioteca com busca, filtro por estilo e favoritas; editar e apagar
-- Tudo guardado no navegador (localStorage), funciona sem internet depois de aberto
+- [Guia de deploy](docs/DEPLOY.md)
+- [API: rotas, erros, modelo de dados e segurança](backend/README.md)
+- [Front-end: pastas e regras da sanfona](frontend/README.md)
 
-## Pendências para revisar
-
-- **Outros modelos de sanfona não são suportados.** O app está configurado para a sanfona
-  de 80 baixos do músico.
-- **Conferir a tabela da sanfona.** Todas as regras estão em
-  `frontend/src/music/accordion.ts` (com comentário no topo) e cada uma tem um teste em
-  `accordion.test.ts`. Pontos que merecem atenção especial:
-  - **Lista de notas dos baixos:** 80 baixos Dó♭ … Sol♯ (Dó na 8ª posição, marcas nas posições 5, 8 e 12), em `LAYOUTS` em `frontend/src/music/accordion.ts`.
-  - Diminuto em 80 baixos: baixo + botão de sétima um tom acima (Cdim → Ré7) e Mi♭ na mão direita.
-  - Botão de sétima tratado como acorde completo (com a quinta). Em algumas sanfonas
-    ele não tem a quinta; se for o caso, ajustar `BUTTON_INTERVALS`.
-  - Acordes sem regra na tabela (meio-diminuto como Bm7(b5), aumentado, sus2, 7(4), 5):
-    o app mostra só o baixo, todas as notas na mão direita e um aviso. Falta definir a regra.
-  - "A quinta justa pode faltar" quando há botão: é o que faz G6 = baixo Sol + Mi menor
-    sem o Ré na mão direita, como na tabela dos docs.
-- **Convenções de cifra adotadas:** C4 = sus4; C9 e C2 = add9 (sem sétima); C° e Cdim =
-  diminuto com sétima diminuta; 7M, M7, maj7 e 7+ = sétima maior.
+<!-- TODO: seu nome e links (LinkedIn, portfólio) -->

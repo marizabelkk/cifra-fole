@@ -43,11 +43,17 @@ MSYS_NO_PATHCONV=1 docker run --rm -v "$PWD":/app -w /app -v cifrafole-m2:/root/
   maven:3.9-eclipse-temurin-21 mvn -B test
 ```
 
-Imagem de produção:
+Imagem de produção (deploy em [docs/DEPLOY.md](../docs/DEPLOY.md)):
 
 ```bash
 docker build -t cifrafole-api .
 ```
+
+O build faz uma partida de treino, sem banco, e grava as classes carregadas (AppCDS). Com 0,1 CPU e
+512 MB, como no plano gratuito da Render, a partida caiu de 324 s para 103 s.
+
+`/actuator/health` confere a API e o banco. `/actuator/health/liveness` confere só a API: é o que a
+hospedagem e o front consultam, para não manter o banco do Neon acordado.
 
 ## Pacotes
 
@@ -328,9 +334,9 @@ interface. A cada chamada, com login entra a implementação que chama esta API 
 
 Listadas em `.env.example`: `DATABASE_URL` (formato JDBC), `DATABASE_USER`,
 `DATABASE_PASSWORD`, `CORS_ORIGIN` (um ou mais domínios, separados por vírgula), `PORT`
-(local: 18080) e `JWT_SECRET` (32+ bytes aleatórios: `openssl rand -base64 48`; sem ela a
+(local: 18080), `JWT_SECRET` (32+ bytes aleatórios: `openssl rand -base64 48`; sem ela a
 API não sobe) e `YOUTUBE_API_KEY` (opcional; o passo a passo para criar está no
-`.env.example`). Na fase 3, `GEMINI_API_KEY`. Nenhuma chave vai para o repositório.
+`.env.example`) e `CABECALHO_IP` (só em produção; na Render, `CF-Connecting-IP`). Na fase 3, `GEMINI_API_KEY`. Nenhuma chave vai para o repositório.
 
 ## Login e tokens
 
