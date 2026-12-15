@@ -20,6 +20,7 @@ import {
   transposeChord,
   transposeKey,
 } from '../music/transpose';
+import { ESPERAS_REPETIR, lerEspera } from '../storage/configuracoesRepository';
 import { songRepository, type Song } from '../storage/songRepository';
 
 /** Mantém a transposição entre −5 e +6 semitons. */
@@ -65,7 +66,19 @@ export function Musica() {
 }
 
 function MusicaAberta({ song }: { song: Song }) {
-  const { basses, fontSize, setFontSize, instrumento, setInstrumento, acompanhar, setAcompanhar } = useSettings();
+  const {
+    basses,
+    fontSize,
+    setFontSize,
+    instrumento,
+    setInstrumento,
+    acompanhar,
+    setAcompanhar,
+    repetir,
+    setRepetir,
+    esperaRepetir,
+    setEsperaRepetir,
+  } = useSettings();
   const isMobile = useMediaQuery('(max-width: 899px)');
   const sheet = useMemo(() => parseSheet(song.texto), [song.texto]);
 
@@ -93,6 +106,7 @@ function MusicaAberta({ song }: { song: Song }) {
     rolando && !(videoAberto && videoEsperando),
     SCROLL_SPEEDS[velocidade] ?? SCROLL_SPEEDS[2],
     () => setRolando(false),
+    repetir ? esperaRepetir * 1000 : null,
   );
 
   const aoTocarVideo = useCallback((tocando: boolean) => setRolando(tocando), []);
@@ -283,6 +297,27 @@ function MusicaAberta({ song }: { song: Song }) {
                 onChange={(e) => setVelocidade(Number(e.target.value))}
               />
             </label>
+          </div>
+
+          <div className="grupo-repetir">
+            <label className="opcao">
+              <input type="checkbox" checked={repetir} onChange={(e) => setRepetir(e.target.checked)} />
+              Repetir ao chegar no fim
+            </label>
+            {repetir && (
+              <select
+                className="campo"
+                aria-label="Espera antes de repetir"
+                value={esperaRepetir}
+                onChange={(e) => setEsperaRepetir(lerEspera(e.target.value))}
+              >
+                {ESPERAS_REPETIR.map((s) => (
+                  <option key={s} value={s}>
+                    após {s} s
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
 
           <label className="opcao">

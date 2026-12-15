@@ -104,7 +104,7 @@ Nunca há stack trace nem detalhe interno na resposta.
 | `repertorio_musica` | repertorio_id, musica_id, posicao, tom |
 | `correcao_acorde`   | usuario_id, instrumento (`violao` ou `sanfona`), simbolo, dados (JSONB), atualizada_em; único por (usuario_id, instrumento, simbolo) |
 | `acorde_sabido`     | usuario_id, simbolo, marcado_em |
-| `configuracao`      | usuario_id, instrumento, baixos, tema, tamanho_letra, acompanhar, velocidade, atualizada_em |
+| `configuracao`      | usuario_id, instrumento, baixos, tema, tamanho_letra, acompanhar, velocidade, repetir, espera_repetir, atualizada_em |
 
 Todas as tabelas existem: `usuario` e `refresh_token` (etapa 2), `musica`, `repertorio` e `repertorio_musica` (etapa 3), `correcao_acorde`, `acorde_sabido` e `configuracao` (etapa 4).
 
@@ -252,11 +252,13 @@ PUT /api/correcoes/violao?simbolo=F7M/C  {"cordas": [-1, 3, 3, 2, 1, 0], "casaIn
 
   ```
   {"instrumento": "sanfona", "baixos": 80, "tema": "light", "tamanhoLetra": 17,
-   "acompanhar": false, "velocidade": 2}
+   "acompanhar": false, "velocidade": 2, "repetir": true, "esperaRepetir": 5}
   ```
 
   `tema` é `light` ou `dark` (os valores do front), `baixos` só aceita 80, `tamanhoLetra`
   vai de 12 a 28 e `velocidade` é a posição do controle de rolagem (0 a 5).
+  `repetir` (a rolagem volta ao topo no fim) e `esperaRepetir` (3, 5 ou 10 segundos) são os
+  únicos opcionais: se faltarem, valem `true` e `5`.
 
 ## Importação do localStorage
 

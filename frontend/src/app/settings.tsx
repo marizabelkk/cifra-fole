@@ -13,7 +13,9 @@ import {
   FONT_MIN,
   configuracaoLocal,
   configuracoesRepository,
+  lerEspera,
   type Configuracao,
+  type EsperaRepetir,
   type Instrumento,
   type Tema,
 } from '../storage/configuracoesRepository';
@@ -35,6 +37,11 @@ interface Settings {
   /** "Acompanhar acordes sozinho" durante a rolagem (desligado por padrão). */
   acompanhar: boolean;
   setAcompanhar: (v: boolean) => void;
+  /** "Repetir ao chegar no fim" da rolagem (ligado por padrão) e a espera, em segundos. */
+  repetir: boolean;
+  setRepetir: (v: boolean) => void;
+  esperaRepetir: EsperaRepetir;
+  setEsperaRepetir: (s: EsperaRepetir) => void;
 }
 
 function temaDoSistema(): Theme {
@@ -54,6 +61,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const [instrumento, setInstrumento] = useState<Instrumento>(inicial.instrumento);
   const [acompanhar, setAcompanhar] = useState<boolean>(inicial.acompanhar);
   const [velocidade, setVelocidade] = useState<number>(inicial.velocidade);
+  const [repetir, setRepetir] = useState<boolean>(inicial.repetir);
+  const [esperaRepetir, setEsperaRepetir] = useState<EsperaRepetir>(inicial.esperaRepetir);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -65,6 +74,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => localStorage.setItem(CHAVES.instrumento, instrumento), [instrumento]);
   useEffect(() => localStorage.setItem(CHAVES.acompanhar, acompanhar ? 'sim' : 'nao'), [acompanhar]);
+  useEffect(() => localStorage.setItem(CHAVES.repetir, repetir ? 'sim' : 'nao'), [repetir]);
+  useEffect(() => localStorage.setItem(CHAVES.esperaRepetir, String(esperaRepetir)), [esperaRepetir]);
 
   useEffect(() => {
     localStorage.setItem(CHAVES.fonte, String(fontSize));
@@ -93,6 +104,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         setInstrumento(c.instrumento);
         setAcompanhar(c.acompanhar);
         setVelocidade(c.velocidade);
+        // API de antes destas opções: valem os padrões.
+        setRepetir(c.repetir ?? true);
+        setEsperaRepetir(lerEspera(c.esperaRepetir));
       })
       .catch(() => {
         /* sem rede: fica com as do aparelho */
@@ -108,7 +122,16 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   // Com login, cada mudança vai para a conta.
   useEffect(() => {
     if (!usuarioId || carregando) return;
-    const c: Configuracao = { instrumento, baixos: 80, tema: theme, tamanhoLetra: fontSize, acompanhar, velocidade };
+    const c: Configuracao = {
+      instrumento,
+      baixos: 80,
+      tema: theme,
+      tamanhoLetra: fontSize,
+      acompanhar,
+      velocidade,
+      repetir,
+      esperaRepetir,
+    };
     const texto = JSON.stringify(c);
     if (sincronizada.current === null) {
       // A conta ainda não tem preferências: só salva quando a pessoa mudar alguma.
@@ -124,7 +147,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       });
     }, ESPERA_SALVAR);
     return () => window.clearTimeout(t);
-  }, [usuarioId, carregando, theme, fontSize, instrumento, acompanhar, velocidade]);
+  }, [usuarioId, carregando, theme, fontSize, instrumento, acompanhar, velocidade, repetir, esperaRepetir]);
 
   const value = useMemo<Settings>(
     () => ({
@@ -138,8 +161,12 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setInstrumento,
       acompanhar,
       setAcompanhar,
+      repetir,
+      setRepetir,
+      esperaRepetir,
+      setEsperaRepetir,
     }),
-    [theme, basses, fontSize, instrumento, acompanhar],
+    [theme, basses, fontSize, instrumento, acompanhar, repetir, esperaRepetir],
   );
 
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;

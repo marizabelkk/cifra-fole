@@ -1,6 +1,6 @@
 /**
  * Preferências: instrumento, tema, tamanho da letra, "acompanhar acordes" e velocidade da
- * rolagem. A sanfona é sempre de 80 baixos.
+ * rolagem, e a repetição dela. A sanfona é sempre de 80 baixos.
  *
  * Sem login: localStorage, uma chave por preferência (as mesmas da fase 1).
  * Com login: /api/configuracoes. A conta pode ainda não ter preferências (`buscar` devolve
@@ -20,6 +20,19 @@ export interface Configuracao {
   acompanhar: boolean;
   /** Posição do controle de velocidade da rolagem (0 a 5). */
   velocidade: number;
+  /** "Repetir ao chegar no fim": a rolagem volta ao topo e recomeça. */
+  repetir: boolean;
+  /** Segundos parada no fim antes de voltar ao topo. */
+  esperaRepetir: EsperaRepetir;
+}
+
+export const ESPERAS_REPETIR = [3, 5, 10] as const;
+export type EsperaRepetir = (typeof ESPERAS_REPETIR)[number];
+export const ESPERA_REPETIR_PADRAO: EsperaRepetir = 5;
+
+/** Espera válida; qualquer outro valor vira o padrão. */
+export function lerEspera(v: unknown): EsperaRepetir {
+  return ESPERAS_REPETIR.find((e) => e === Number(v)) ?? ESPERA_REPETIR_PADRAO;
 }
 
 export interface ConfiguracoesRepository {
@@ -33,6 +46,8 @@ export const CHAVES = {
   instrumento: 'cifrafole:instrumento',
   acompanhar: 'cifrafole:acompanhar',
   velocidade: 'cifrafole:velocidade',
+  repetir: 'cifrafole:repetir',
+  esperaRepetir: 'cifrafole:espera-repetir',
 } as const;
 
 export const FONT_MIN = 12;
@@ -52,6 +67,8 @@ export function configuracaoLocal(storage: Storage = window.localStorage, temaPa
     tamanhoLetra: fonte >= FONT_MIN && fonte <= FONT_MAX ? fonte : FONT_DEFAULT,
     acompanhar: storage.getItem(CHAVES.acompanhar) === 'sim',
     velocidade: Number.isInteger(velocidade) && velocidade >= 0 && velocidade <= 5 ? velocidade : VELOCIDADE_PADRAO,
+    repetir: storage.getItem(CHAVES.repetir) !== 'nao',
+    esperaRepetir: lerEspera(storage.getItem(CHAVES.esperaRepetir)),
   };
 }
 
@@ -68,6 +85,8 @@ export class LocalStorageConfiguracoesRepository implements ConfiguracoesReposit
     this.storage.setItem(CHAVES.instrumento, c.instrumento);
     this.storage.setItem(CHAVES.acompanhar, c.acompanhar ? 'sim' : 'nao');
     this.storage.setItem(CHAVES.velocidade, String(c.velocidade));
+    this.storage.setItem(CHAVES.repetir, c.repetir ? 'sim' : 'nao');
+    this.storage.setItem(CHAVES.esperaRepetir, String(c.esperaRepetir));
   }
 }
 

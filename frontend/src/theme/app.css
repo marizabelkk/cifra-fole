@@ -2018,7 +2018,16 @@ body:has(.player-topo.is-min) .gaveta {
   stroke-width: 2;
 }
 
-/* Opção "Acompanhar acordes sozinho" (alvo de toque de 44 px) */
+/* "Repetir ao chegar no fim" e o tempo de espera */
+.grupo-repetir {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.grupo-repetir .campo {
+  width: auto;
+}
+/* Opções da rolagem (alvo de toque de 44 px) */
 .opcao {
   display: inline-flex;
   align-items: center;

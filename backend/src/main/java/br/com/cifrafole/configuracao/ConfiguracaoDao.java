@@ -13,8 +13,9 @@ import org.springframework.stereotype.Repository;
 public class ConfiguracaoDao {
 
 	private static final String INSERIR = """
-			insert into configuracao (usuario_id, instrumento, baixos, tema, tamanho_letra, acompanhar, velocidade, atualizada_em)
-			values (?, ?, ?, ?, ?, ?, ?, ?)
+			insert into configuracao (usuario_id, instrumento, baixos, tema, tamanho_letra, acompanhar, velocidade,
+			   repetir, espera_repetir, atualizada_em)
+			values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			on conflict (usuario_id) do""";
 
 	private final JdbcTemplate jdbc;
@@ -25,10 +26,11 @@ public class ConfiguracaoDao {
 
 	public Optional<Configuracao> buscar(UUID usuarioId) {
 		return jdbc.query("""
-				select instrumento, baixos, tema, tamanho_letra, acompanhar, velocidade
+				select instrumento, baixos, tema, tamanho_letra, acompanhar, velocidade, repetir, espera_repetir
 				from configuracao where usuario_id = ?""",
 				(rs, n) -> new Configuracao(rs.getString("instrumento"), rs.getInt("baixos"), rs.getString("tema"),
-						rs.getInt("tamanho_letra"), rs.getBoolean("acompanhar"), rs.getInt("velocidade")),
+						rs.getInt("tamanho_letra"), rs.getBoolean("acompanhar"), rs.getInt("velocidade"),
+						rs.getBoolean("repetir"), rs.getInt("espera_repetir")),
 				usuarioId).stream().findFirst();
 	}
 
@@ -36,7 +38,8 @@ public class ConfiguracaoDao {
 		jdbc.update(INSERIR + " " + """
 				update set instrumento = excluded.instrumento, baixos = excluded.baixos, tema = excluded.tema,
 				   tamanho_letra = excluded.tamanho_letra, acompanhar = excluded.acompanhar,
-				   velocidade = excluded.velocidade, atualizada_em = excluded.atualizada_em""",
+				   velocidade = excluded.velocidade, repetir = excluded.repetir,
+				   espera_repetir = excluded.espera_repetir, atualizada_em = excluded.atualizada_em""",
 				parametros(usuarioId, c));
 	}
 
@@ -47,6 +50,6 @@ public class ConfiguracaoDao {
 
 	private static Object[] parametros(UUID usuarioId, Configuracao c) {
 		return new Object[] { usuarioId, c.instrumento(), c.baixos(), c.tema(), c.tamanhoLetra(), c.acompanhar(),
-				c.velocidade(), Timestamp.from(Instant.now()) };
+				c.velocidade(), c.repetir(), c.esperaRepetir(), Timestamp.from(Instant.now()) };
 	}
 }
