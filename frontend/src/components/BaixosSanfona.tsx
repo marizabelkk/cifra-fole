@@ -21,7 +21,7 @@ interface Props {
   basses: BassCount;
   /** Botões a apertar (acesos). */
   apertados: BotaoBaixo[];
-  /** Alternativa (contrabaixo), com borda tracejada. */
+  /** Alternativa (baixo ou contrabaixo), com borda tracejada. */
   alternativo?: BotaoBaixo | null;
   /** Modo de correção: tocar num botão liga/desliga. */
   onToggle?: (b: BotaoBaixo) => void;

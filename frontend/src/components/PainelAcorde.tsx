@@ -140,7 +140,7 @@ function TecladoConteudo({ info, resumo, edicao }: { info: Info; resumo?: boolea
       <TecladoRegua />
       {resumo ? (
         <p className="teclado-resumo">
-          Teclas: {info.keyNames.join(', ')} · {info.fingering.description.replace(/^Baixo/, 'baixo')}
+          Teclas: {info.keyNames.join(', ')} · {info.fingering.description.replace(/^(Baixo|Contrabaixo)/, (b) => b.toLowerCase())}
           {info.extras.length > 0 && info.extras.length < info.keys.length && (
             <>
               <br />

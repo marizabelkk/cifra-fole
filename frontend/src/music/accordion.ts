@@ -23,11 +23,16 @@
  *   7M (F7M)           baixo R + botão menor da terça maior   (F7M → Lá menor)
  *   Diminuto, 80       baixo R + botão de sétima um tom acima (Cdim → Ré7)
  *   Quarta (C4)        só o baixo R, sem botão; notas na mão direita
- *   Invertido (X/Y)    baixo Y + botão do acorde X. Se o botão escolhido
+ *   Invertido (X/Y)    baixo Y + botão do acorde X. Quando o contrabaixo da MESMA
+ *                      coluna do botão toca a nota Y, usa o contrabaixo, que fica
+ *                      vizinho (G/B → contrabaixo Si + Sol maior; C/E → contrabaixo
+ *                      Mi + Dó maior), e o baixo comum vira a alternativa.
+ *                      Se o botão escolhido
  *                      dependia do baixo para soar a tônica de X (Am7, G6,
  *                      F7M...), usa o botão maior/menor/sétima de X e o resto
  *                      vai para a mão direita (F7M/C → baixo Dó + Fá maior; mão direita Mi).
- *                      Alternativa: o contrabaixo da nota Y, quando existir.
+ *                      Nos outros casos, a alternativa é o contrabaixo da nota Y,
+ *                      quando existir.
  *
  * Teclado da mão direita (desenho, rightHandKeys): todas as notas do acorde,
  * com as de "mão direita" abaixo marcadas como extras. Sem barra, posição
@@ -111,14 +116,14 @@ export interface Press {
 export interface AccordionFingering {
   symbol: string;
   bass: Press | null;
-  /** Alternativa para baixo invertido: o contrabaixo da mesma nota. */
+  /** Alternativa para baixo invertido: a mesma nota na outra fileira (baixo ou contrabaixo). */
   altBass: Press | null;
   buttons: Press[];
   /** Notas para a mão direita, na grafia do acorde. */
   rightHand: string[];
   /** Ex.: "Baixo Dó + botão Fá maior". */
   description: string;
-  /** Ex.: "Ou contrabaixo Mi, na coluna Dó". */
+  /** Ex.: "Ou baixo Si", "Ou contrabaixo Dó, na coluna Lá♭". */
   altDescription: string | null;
   warnings: string[];
   /** true quando vem de uma correção de quem toca ("Sua versão"). */
@@ -248,7 +253,7 @@ export function accordionFingering(
 
   // Baixo
   const bassCol = columnFor(layout, bassNote);
-  const bass = bassCol >= 0 ? press(layout, 'baixo', bassCol) : null;
+  let bass = bassCol >= 0 ? press(layout, 'baixo', bassCol) : null;
   if (!bass) warnings.push(`O baixo ${ptNote(bassNote)} não existe nesta sanfona; toque na mão direita.`);
 
   // Botão
@@ -271,12 +276,19 @@ export function accordionFingering(
     );
   }
 
-  // Alternativa para baixo invertido: o contrabaixo da mesma nota, quando existir
-  // (G/B → contrabaixo Si na coluna Sol).
+  // Baixo invertido: o contrabaixo da coluna do botão, se tocar a nota da barra (G/B →
+  // contrabaixo Si na coluna Sol), com o baixo comum como alternativa. Se não tocar, fica
+  // o baixo comum e a alternativa é o contrabaixo da mesma nota, quando existir.
   let altBass: Press | null = null;
   if (chord.bass) {
-    const cb = counterbassColumnFor(layout, chord.bass);
-    if (cb >= 0) altBass = press(layout, 'contrabaixo', cb);
+    const vizinho = buttons.length ? press(layout, 'contrabaixo', buttons[0].column) : null;
+    if (vizinho && chroma(vizinho.note) === chroma(chord.bass)) {
+      altBass = bass;
+      bass = vizinho;
+    } else {
+      const cb = counterbassColumnFor(layout, chord.bass);
+      if (cb >= 0) altBass = press(layout, 'contrabaixo', cb);
+    }
   }
 
   // Mão direita
@@ -299,7 +311,7 @@ export function accordionFingering(
 
   // Texto
   const parts: string[] = [];
-  if (bass) parts.push(`Baixo ${ptNote(bass.columnNote)}`);
+  if (bass) parts.push(`${ROW_LABEL[bass.row]} ${ptNote(bass.note)}`);
   if (buttons.length) {
     const b = buttons[0];
     parts.push(`botão ${ptNote(b.columnNote)} ${ROW_WORD[b.row as ButtonRow]}`);
@@ -308,9 +320,9 @@ export function accordionFingering(
   if (bass && buttons.length === 0) description += ', sem botão de acorde';
   if (!description) description = 'Só mão direita';
 
-  const altDescription = altBass
-    ? `Ou contrabaixo ${ptNote(altBass.note)}, na coluna ${ptNote(altBass.columnNote)}`
-    : null;
+  let altDescription: string | null = null;
+  if (altBass?.row === 'baixo') altDescription = `Ou baixo ${ptNote(altBass.note)}`;
+  else if (altBass) altDescription = `Ou contrabaixo ${ptNote(altBass.note)}, na coluna ${ptNote(altBass.columnNote)}`;
 
   return {
     symbol: chord.symbol,

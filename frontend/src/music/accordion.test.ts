@@ -17,7 +17,7 @@ function play(symbol: string, basses: BassCount = 80) {
   const f = accordionFingering(parseChord(symbol)!, basses);
   return {
     f,
-    baixo: f.bass ? ptNote(f.bass.columnNote) : '',
+    baixo: f.bass ? ptNote(f.bass.note) : '',
     botao: f.buttons[0]
       ? `${ptNote(f.buttons[0].columnNote)} ${({ maior: 'maior', menor: 'menor', setima: 'com sétima' } as Record<Row, string>)[f.buttons[0].row]}`
       : null,
@@ -96,17 +96,37 @@ describe('regras de combinação (tabela do documento)', () => {
 });
 
 describe('baixo invertido (X/Y): baixo Y + botão do acorde X', () => {
-  it('G/B = baixo Si + botão Sol maior (ou contrabaixo Si, na coluna Sol)', () => {
-    check('G/B', { baixo: 'Si', botao: 'Sol maior', maoDireita: [], texto: 'Baixo Si + botão Sol maior' });
+  it('G/B = contrabaixo Si + botão Sol maior, na mesma coluna (ou baixo Si)', () => {
+    check('G/B', { baixo: 'Si', botao: 'Sol maior', maoDireita: [], texto: 'Contrabaixo Si + botão Sol maior' });
     const { f } = play('G/B');
-    expect(f.altBass?.row).toBe('contrabaixo');
-    expect(ptNote(f.altBass!.columnNote)).toBe('Sol');
-    expect(f.altDescription).toBe('Ou contrabaixo Si, na coluna Sol');
+    expect(f.bass).toMatchObject({ row: 'contrabaixo', columnNote: 'G' });
+    expect(f.bass!.column).toBe(f.buttons[0].column);
+    expect(f.altBass).toMatchObject({ row: 'baixo', columnNote: 'B' });
+    expect(f.altDescription).toBe('Ou baixo Si');
   });
 
-  it('C/E = baixo Mi + botão Dó maior (ou contrabaixo Mi, na coluna Dó)', () => {
-    check('C/E', { baixo: 'Mi', botao: 'Dó maior', maoDireita: [] });
-    expect(play('C/E').f.altDescription).toBe('Ou contrabaixo Mi, na coluna Dó');
+  it.each([
+    ['C/E', 'Contrabaixo Mi + botão Dó maior', 'Ou baixo Mi'],
+    ['D/F#', 'Contrabaixo Fá♯ + botão Ré maior', 'Ou baixo Fá♯'],
+    ['A/C#', 'Contrabaixo Dó♯ + botão Lá maior', 'Ou baixo Dó♯'],
+    ['Eb/G', 'Contrabaixo Sol + botão Mi♭ maior', 'Ou baixo Sol'],
+    ['D7/F#', 'Contrabaixo Fá♯ + botão Ré com sétima', 'Ou baixo Fá♯'],
+  ])('contrabaixo na coluna do botão: %s → %s', (symbol, texto, alternativa) => {
+    const { f } = play(symbol);
+    expect(f.description).toBe(texto);
+    expect(f.altDescription).toBe(alternativa);
+    expect(f.bass!.column).toBe(f.buttons[0].column);
+    expect(f.rightHand).toEqual([]);
+  });
+
+  it.each([
+    ['C/G', 'Baixo Sol + botão Dó maior'],
+    ['Am/C', 'Baixo Dó + botão Lá menor'],
+    ['C4/E', 'Baixo Mi, sem botão de acorde'],
+  ])('contrabaixo em outra coluna (ou sem botão) continua no baixo: %s → %s', (symbol, texto) => {
+    const { f } = play(symbol);
+    expect(f.description).toBe(texto);
+    expect(f.altBass?.row).toBe('contrabaixo');
   });
 
   it('F7M/C = baixo Dó + botão Fá maior; mão direita Mi', () =>
@@ -117,9 +137,6 @@ describe('baixo invertido (X/Y): baixo Y + botão do acorde X', () => {
 
   it('Am7/G = baixo Sol + botão Lá menor (o Sol do baixo completa o acorde)', () =>
     check('Am7/G', { baixo: 'Sol', botao: 'Lá menor', maoDireita: [] }));
-
-  it('D/F# = baixo Fá♯ + botão Ré maior', () =>
-    check('D/F#', { baixo: 'Fá♯', botao: 'Ré maior', maoDireita: [] }));
 });
 
 describe('diminutos', () => {
@@ -157,10 +174,10 @@ describe('a música de exemplo inteira, em 80 baixos', () => {
     ['C', 'Baixo Dó + botão Dó maior', []],
     ['C4', 'Baixo Dó, sem botão de acorde', ['Dó', 'Fá', 'Sol']],
     ['F7M/C', 'Baixo Dó + botão Fá maior', ['Mi']],
-    ['G/B', 'Baixo Si + botão Sol maior', []],
+    ['G/B', 'Contrabaixo Si + botão Sol maior', []],
     ['Am7', 'Baixo Lá + botão Dó maior', []],
     ['G6', 'Baixo Sol + botão Mi menor', []],
-    ['C/E', 'Baixo Mi + botão Dó maior', []],
+    ['C/E', 'Contrabaixo Mi + botão Dó maior', []],
     ['C9', 'Baixo Dó + botão Dó maior', ['Ré']],
   ])('%s → %s', (symbol, texto, md) => {
     const r = play(symbol as string);

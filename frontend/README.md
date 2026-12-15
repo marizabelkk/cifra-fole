@@ -38,6 +38,28 @@ pergunta antes em `/actuator/health/liveness` e só então a chamada é enviada,
 renovação derrubaria o login). Depois de 2 segundos de espera aparece "Acordando o servidor…", e
 depois de 4 minutos a chamada desiste. Sem internet, o erro aparece logo.
 
+## Regras da sanfona
+
+Sanfona de 80 baixos, sistema Stradella. Esta tabela acompanha `src/music/accordion.ts`; quem toca
+revisa.
+
+| Acorde | Mão esquerda | Mão direita |
+| --- | --- | --- |
+| Maior (C) | Baixo da nota + botão maior | — |
+| Menor (Am) | Baixo + botão menor | — |
+| Sétima (G7) | Baixo + botão de sétima | — |
+| Menor com sétima (Am7) | Baixo Lá + botão Dó maior | — |
+| Sexta (G6) | Baixo Sol + botão Mi menor | — |
+| Sétima maior (F7M) | Baixo Fá + botão Lá menor | — |
+| Invertido, com o contrabaixo na coluna do botão (G/B, C/E, D/F♯) | Contrabaixo da nota depois da barra + botão do acorde, na mesma coluna (G/B: contrabaixo Si + botão Sol maior). Alternativa: o baixo comum | — |
+| Invertido, nos outros casos (C/G, Am/C) | Baixo da nota depois da barra + botão do acorde. Alternativa: o contrabaixo da mesma nota, quando existir | — |
+| Sétima maior invertida (F7M/C) | Baixo Dó + botão Fá maior | Mi |
+| Quarta (C4) | Baixo Dó, sem botão de acorde | Dó, Fá, Sol |
+| Nona (C9) | Baixo Dó + botão Dó maior | Ré |
+| Diminuto (Cdim) | Baixo Dó + botão Ré com sétima | Mi♭ |
+
+O contrabaixo de cada coluna é a terça maior da nota (coluna Dó → contrabaixo Mi).
+
 ## Pendências para revisar
 
 - **Outros modelos de sanfona não são suportados.** O app está configurado para a sanfona

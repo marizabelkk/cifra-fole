@@ -87,7 +87,8 @@ describe('tela da música', () => {
     expect(screen.getByRole('group', { name: 'Tom' })).toHaveTextContent('Tom D');
     expect(screen.queryAllByRole('button', { name: 'Acorde G/B' })).toHaveLength(0);
     expect(screen.getAllByRole('button', { name: 'Acorde A/C#' }).length).toBeGreaterThan(0);
-    expect(within(painel()).getByText('Baixo Dó♯ + botão Lá maior')).toBeInTheDocument();
+    expect(within(painel()).getByText('Contrabaixo Dó♯ + botão Lá maior')).toBeInTheDocument();
+    expect(within(painel()).getByText('Ou baixo Dó♯.')).toBeInTheDocument();
 
     // A transposição fica salva na música.
     expect((await songRepository.buscar(song.id))!.transposicao).toBe(2);
