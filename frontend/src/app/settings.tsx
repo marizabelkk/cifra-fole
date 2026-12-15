@@ -1,12 +1,27 @@
 /**
- * Preferências guardadas no navegador: tema (RF12), tamanho da letra (RF08)
- * e instrumento mostrado no painel (violão ou sanfona). A sanfona é de 80 baixos.
+ * Preferências: tema (RF12), tamanho da letra (RF08) e instrumento mostrado no painel
+ * (violão ou sanfona). A sanfona é de 80 baixos.
+ *
+ * O aparelho guarda uma cópia (abre na hora, sem esperar a rede). Com login, as
+ * preferências da conta vêm de configuracoesRepository e cada mudança é salva lá.
  */
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DEFAULT_BASS_COUNT, type BassCount } from '../music/accordion';
+import {
+  CHAVES,
+  FONT_MAX,
+  FONT_MIN,
+  configuracaoLocal,
+  configuracoesRepository,
+  type Configuracao,
+  type Instrumento,
+  type Tema,
+} from '../storage/configuracoesRepository';
+import { useUsuario } from '../storage/sessao';
 
-export type Theme = 'light' | 'dark';
-export type Instrumento = 'violao' | 'sanfona';
+export { FONT_DEFAULT, FONT_MAX, FONT_MIN } from '../storage/configuracoesRepository';
+export type Theme = Tema;
+export type { Instrumento };
 
 interface Settings {
   theme: Theme;
@@ -22,54 +37,94 @@ interface Settings {
   setAcompanhar: (v: boolean) => void;
 }
 
-const KEY_THEME = 'cifrafole:tema';
-const KEY_FONT = 'cifrafole:fonte';
-const KEY_INSTRUMENTO = 'cifrafole:instrumento';
-const KEY_ACOMPANHAR = 'cifrafole:acompanhar';
-
-export const FONT_MIN = 12;
-export const FONT_MAX = 28;
-export const FONT_DEFAULT = 17;
-
-function initialTheme(): Theme {
-  const saved = localStorage.getItem(KEY_THEME);
-  if (saved === 'light' || saved === 'dark') return saved;
+function temaDoSistema(): Theme {
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
-
-function initialFont(): number {
-  const saved = Number(localStorage.getItem(KEY_FONT));
-  return saved >= FONT_MIN && saved <= FONT_MAX ? saved : FONT_DEFAULT;
-}
-
-function initialInstrumento(): Instrumento {
-  return localStorage.getItem(KEY_INSTRUMENTO) === 'violao' ? 'violao' : 'sanfona';
 }
 
 const SettingsContext = createContext<Settings | null>(null);
 
+/** Espera antes de salvar na conta (o tamanho da letra muda vários passos seguidos). */
+const ESPERA_SALVAR = 600;
+
 export function SettingsProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<Theme>(initialTheme);
+  const inicial = useMemo(() => configuracaoLocal(localStorage, temaDoSistema()), []);
+  const [theme, setTheme] = useState<Theme>(inicial.tema);
   const basses = DEFAULT_BASS_COUNT;
-  const [fontSize, setFontSizeRaw] = useState<number>(initialFont);
-  const [instrumento, setInstrumento] = useState<Instrumento>(initialInstrumento);
-  const [acompanhar, setAcompanhar] = useState<boolean>(() => localStorage.getItem(KEY_ACOMPANHAR) === 'sim');
+  const [fontSize, setFontSizeRaw] = useState<number>(inicial.tamanhoLetra);
+  const [instrumento, setInstrumento] = useState<Instrumento>(inicial.instrumento);
+  const [acompanhar, setAcompanhar] = useState<boolean>(inicial.acompanhar);
+  const [velocidade, setVelocidade] = useState<number>(inicial.velocidade);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    localStorage.setItem(KEY_THEME, theme);
+    localStorage.setItem(CHAVES.tema, theme);
     // Cor da barra do navegador no celular, lida dos tokens do tema.
     const bar = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim();
     if (bar) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bar);
   }, [theme]);
 
-  useEffect(() => localStorage.setItem(KEY_INSTRUMENTO, instrumento), [instrumento]);
-  useEffect(() => localStorage.setItem(KEY_ACOMPANHAR, acompanhar ? 'sim' : 'nao'), [acompanhar]);
+  useEffect(() => localStorage.setItem(CHAVES.instrumento, instrumento), [instrumento]);
+  useEffect(() => localStorage.setItem(CHAVES.acompanhar, acompanhar ? 'sim' : 'nao'), [acompanhar]);
 
   useEffect(() => {
-    localStorage.setItem(KEY_FONT, String(fontSize));
+    localStorage.setItem(CHAVES.fonte, String(fontSize));
     document.documentElement.style.setProperty('--cifra-size', `${fontSize}px`);
   }, [fontSize]);
+
+  // Conta: ao entrar (ou trocar de conta), aplica as preferências dela, se houver.
+  const usuario = useUsuario();
+  const usuarioId = usuario?.id ?? null;
+  /** Última configuração que veio da conta ou foi mandada para ela (não manda de novo). */
+  const sincronizada = useRef<string | null>(null);
+  const [carregando, setCarregando] = useState(false);
+
+  useEffect(() => {
+    sincronizada.current = null;
+    if (!usuarioId) return;
+    let vivo = true;
+    setCarregando(true);
+    configuracoesRepository
+      .buscar()
+      .then((c) => {
+        if (!vivo || !c) return;
+        sincronizada.current = JSON.stringify(c);
+        setTheme(c.tema);
+        setFontSizeRaw(c.tamanhoLetra);
+        setInstrumento(c.instrumento);
+        setAcompanhar(c.acompanhar);
+        setVelocidade(c.velocidade);
+      })
+      .catch(() => {
+        /* sem rede: fica com as do aparelho */
+      })
+      .finally(() => {
+        if (vivo) setCarregando(false);
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [usuarioId]);
+
+  // Com login, cada mudança vai para a conta.
+  useEffect(() => {
+    if (!usuarioId || carregando) return;
+    const c: Configuracao = { instrumento, baixos: 80, tema: theme, tamanhoLetra: fontSize, acompanhar, velocidade };
+    const texto = JSON.stringify(c);
+    if (sincronizada.current === null) {
+      // A conta ainda não tem preferências: só salva quando a pessoa mudar alguma.
+      sincronizada.current = texto;
+      return;
+    }
+    if (texto === sincronizada.current) return;
+    const t = window.setTimeout(() => {
+      sincronizada.current = texto;
+      configuracoesRepository.salvar(c).catch(() => {
+        // Não salvou: a próxima mudança tenta de novo.
+        sincronizada.current = '';
+      });
+    }, ESPERA_SALVAR);
+    return () => window.clearTimeout(t);
+  }, [usuarioId, carregando, theme, fontSize, instrumento, acompanhar, velocidade]);
 
   const value = useMemo<Settings>(
     () => ({

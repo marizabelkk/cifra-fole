@@ -4,10 +4,12 @@
  * Guardados por nome de acorde (normalizado, ex.: "F7M/C"). A tela trata os
  * nomes enarmônicos (A#7 e Bb7) como um acorde só.
  *
- * Fase 1: localStorage. Fase 2: a mesma interface passa a chamar a API.
+ * Sem login: localStorage. Com login: a mesma interface chama a API.
  * As telas só conhecem `AcordesRepository`.
  */
 import { chordKey } from '../music/chords';
+import { api } from './api';
+import { conformeSessao } from './conformeSessao';
 
 export interface AcordesRepository {
   /** Nomes dos acordes marcados como "Já sei". */
@@ -50,4 +52,23 @@ export class LocalStorageAcordesRepository implements AcordesRepository {
   }
 }
 
-export const acordesRepository: AcordesRepository = new LocalStorageAcordesRepository();
+/** Fase 2: os acordes marcados na conta, em /api/acordes-sabidos. */
+export class ApiAcordesRepository implements AcordesRepository {
+  listar(): Promise<string[]> {
+    return api<string[]>('/api/acordes-sabidos');
+  }
+
+  async marcar(simbolo: string): Promise<void> {
+    await api<void>(`/api/acordes-sabidos?simbolo=${encodeURIComponent(chordKey(simbolo))}`, { method: 'PUT' });
+  }
+
+  async desmarcar(simbolo: string): Promise<void> {
+    await api<void>(`/api/acordes-sabidos?simbolo=${encodeURIComponent(chordKey(simbolo))}`, { method: 'DELETE' });
+  }
+}
+
+/** Com login, os da conta; sem login, os do aparelho. */
+export const acordesRepository: AcordesRepository = conformeSessao<AcordesRepository>(
+  new LocalStorageAcordesRepository(),
+  new ApiAcordesRepository(),
+);

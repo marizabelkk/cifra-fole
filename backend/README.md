@@ -281,9 +281,20 @@ POST /api/importar
 ## Como o front se liga
 
 `frontend/src/storage/` tem um repositório por tipo de dado (`songRepository`,
-`correcoesRepository`, `acordesRepository`), cada um com uma interface. Com login, entra a
-implementação que chama esta API (endereço em `VITE_API_URL`); sem login, continua o
-localStorage. As telas não mudam.
+`correcoesRepository`, `acordesRepository`, `configuracoesRepository`), cada um com uma
+interface. A cada chamada, com login entra a implementação que chama esta API (endereço em
+`VITE_API_URL`); sem login, continua o localStorage. As telas não mudam.
+
+- `storage/sessao.ts`: refresh token e dados da conta no localStorage (todas as abas
+  compartilham o login); access token só em memória, repassado às outras abas por
+  BroadcastChannel.
+- `storage/api.ts`: põe o token, renova uma vez no 401 e repete. Uma renovação por vez, também
+  entre abas (Web Locks), para nunca reapresentar um refresh token já trocado. Renovação
+  recusada: sai da conta e vai para `/entrar?voltar=…`.
+- A tela de editar música guarda um rascunho no aparelho enquanto se digita; ele volta depois
+  de entrar de novo.
+- `storage/importacao.ts`: no cadastro, leva o aparelho para a conta em lotes de 50
+  (`/api/importar`), com barra de progresso. Os dados do aparelho não são apagados.
 
 ## Variáveis de ambiente
 

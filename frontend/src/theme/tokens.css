@@ -19,6 +19,8 @@
   --panel-deep: #0e4a2f;
   --on-panel-deep: #ffffff;
   --on-panel-deep-muted: #cfe9d9;
+  /* Verde-claro sobre o painel escuro (destaques da tela de entrar) */
+  --panel-accent: #8be0b0;
   --active-ring: #a8ddbe;
   --hand-right-bg: #eef8e4;
   --hand-right-border: #c9e8b0;
@@ -48,6 +50,7 @@
   --panel-deep: #17402d;
   --on-panel-deep: #e8f2ec;
   --on-panel-deep-muted: #a8cdb8;
+  --panel-accent: #7fd9a8;
   --active-ring: #2c7a55;
   --hand-right-bg: #1d2e14;
   --hand-right-border: #34502a;

@@ -55,9 +55,14 @@ export function CorrecoesProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let vivo = true;
-    correcoesRepository.listar().then((l) => {
-      if (vivo) setLista(l);
-    });
+    correcoesRepository
+      .listar()
+      .then((l) => {
+        if (vivo) setLista(l);
+      })
+      .catch(() => {
+        /* sem rede: vale a forma automática */
+      });
     return () => {
       vivo = false;
     };

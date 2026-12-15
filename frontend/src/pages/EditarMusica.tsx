@@ -1,4 +1,9 @@
-/** Colar ou editar uma cifra, com prévia do que foi reconhecido (RF01, RF02, RF03, RF11). */
+/**
+ * Colar ou editar uma cifra, com prévia do que foi reconhecido (RF01, RF02, RF03, RF11).
+ *
+ * Enquanto a pessoa digita, um rascunho fica no aparelho. Se a sessão cair ao salvar (ou a
+ * aba fechar), o texto volta ao abrir a tela de novo, depois de entrar.
+ */
 import { useDeferredValue, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
@@ -13,6 +18,50 @@ const TONS = [
   'Cm', 'C#m', 'Dm', 'D#m', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'G#m', 'Am', 'Bbm', 'Bm',
 ];
 const TOM_AUTO = '';
+
+interface Campos {
+  titulo: string;
+  artista: string;
+  estilo: string;
+  tom: string;
+  texto: string;
+  youtube: string;
+}
+
+const chaveRascunho = (id: string | undefined) => `cifrafole:rascunho:${id ?? 'nova'}`;
+
+function camposDe(s: Song | null): Campos {
+  return {
+    titulo: s?.titulo ?? '',
+    artista: s?.artista ?? '',
+    estilo: s?.estilo || ESTILOS[0],
+    tom: s?.tom ?? TOM_AUTO,
+    texto: s?.texto ?? '',
+    youtube: s?.youtubeId ? youtubeShortUrl(s.youtubeId) : '',
+  };
+}
+
+function lerRascunho(id: string | undefined): Campos | null {
+  try {
+    const r = JSON.parse(localStorage.getItem(chaveRascunho(id)) ?? 'null') as Partial<Campos> | null;
+    if (!r || typeof r !== 'object') return null;
+    const s = (v: unknown) => (typeof v === 'string' ? v : '');
+    return {
+      titulo: s(r.titulo),
+      artista: s(r.artista),
+      estilo: s(r.estilo) || ESTILOS[0],
+      tom: s(r.tom),
+      texto: s(r.texto),
+      youtube: s(r.youtube),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function apagarRascunho(id: string | undefined) {
+  localStorage.removeItem(chaveRascunho(id));
+}
 
 export function EditarMusica() {
   const { id } = useParams();
@@ -29,21 +78,67 @@ export function EditarMusica() {
   const [youtubeTocado, setYoutubeTocado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(editando);
+  const [salvando, setSalvando] = useState(false);
+  /** Já preencheu os campos (com a música e o rascunho): pode guardar rascunho. */
+  const [pronto, setPronto] = useState(false);
+  const [restaurado, setRestaurado] = useState(false);
+
+  const preencher = (c: Campos) => {
+    setTitulo(c.titulo);
+    setArtista(c.artista);
+    setEstilo(c.estilo);
+    setTom(c.tom);
+    setTexto(c.texto);
+    setYoutube(c.youtube);
+  };
 
   useEffect(() => {
-    if (!id) return;
-    songRepository.buscar(id).then((s) => {
-      setCarregando(false);
-      if (!s) return;
-      setOriginal(s);
-      setTitulo(s.titulo);
-      setArtista(s.artista);
-      setEstilo(s.estilo || ESTILOS[0]);
-      setTom(s.tom);
-      setTexto(s.texto);
-      setYoutube(s.youtubeId ? youtubeShortUrl(s.youtubeId) : '');
-    });
+    let vivo = true;
+    const aplicarRascunho = (base: Song | null) => {
+      const r = lerRascunho(id);
+      if (r && JSON.stringify(r) !== JSON.stringify(camposDe(base))) {
+        preencher(r);
+        setRestaurado(true);
+      }
+      setPronto(true);
+    };
+    if (!id) {
+      aplicarRascunho(null);
+      return;
+    }
+    songRepository
+      .buscar(id)
+      .then((s) => {
+        if (!vivo) return;
+        setCarregando(false);
+        if (!s) return;
+        setOriginal(s);
+        preencher(camposDe(s));
+        aplicarRascunho(s);
+      })
+      .catch((e: Error) => {
+        if (!vivo) return;
+        setCarregando(false);
+        setErro(e.message);
+      });
+    return () => {
+      vivo = false;
+    };
   }, [id]);
+
+  // Rascunho: guarda o que mudou em relação à música salva (ou ao formulário vazio).
+  useEffect(() => {
+    if (!pronto) return;
+    const atual: Campos = { titulo, artista, estilo, tom, texto, youtube };
+    if (JSON.stringify(atual) === JSON.stringify(camposDe(original))) apagarRascunho(id);
+    else localStorage.setItem(chaveRascunho(id), JSON.stringify(atual));
+  }, [pronto, id, original, titulo, artista, estilo, tom, texto, youtube]);
+
+  const descartarRascunho = () => {
+    apagarRascunho(id);
+    preencher(camposDe(original));
+    setRestaurado(false);
+  };
 
   const textoAdiado = useDeferredValue(texto);
   const sheet = useMemo(() => parseSheet(textoAdiado), [textoAdiado]);
@@ -67,6 +162,7 @@ export function EditarMusica() {
       return setErro('Confira o link do YouTube.');
     }
     setErro(null);
+    setSalvando(true);
     const dados = {
       titulo: titulo.trim(),
       artista: artista.trim(),
@@ -75,29 +171,41 @@ export function EditarMusica() {
       texto: limpo.text,
       youtubeId: video.id,
     };
-    const song =
-      editando && original
-        ? await songRepository.atualizar(original.id, {
-            ...dados,
-            // Se o tom original mudou, a transposição salva perde o sentido.
-            ...(dados.tom !== original.tom ? { transposicao: 0 } : {}),
-          })
-        : await songRepository.criar(dados);
-    navigate(`/musica/${song.id}`);
+    try {
+      const song =
+        editando && original
+          ? await songRepository.atualizar(original.id, {
+              ...dados,
+              // Se o tom original mudou, a transposição salva perde o sentido.
+              ...(dados.tom !== original.tom ? { transposicao: 0 } : {}),
+            })
+          : await songRepository.criar(dados);
+      apagarRascunho(id);
+      navigate(`/musica/${song.id}`);
+    } catch (err) {
+      // O rascunho continua guardado (inclusive se a sessão caiu e o app foi para /entrar).
+      setErro((err as Error).message);
+      setSalvando(false);
+    }
   };
 
   const apagar = async () => {
     if (!original) return;
     if (!window.confirm(`Apagar "${original.titulo}"? Não dá para desfazer.`)) return;
-    await songRepository.apagar(original.id);
-    navigate('/');
+    try {
+      await songRepository.apagar(original.id);
+      apagarRascunho(id);
+      navigate('/');
+    } catch (err) {
+      setErro((err as Error).message);
+    }
   };
 
   if (carregando) return <div className="pagina" aria-busy="true" />;
   if (editando && !original) {
     return (
       <div className="pagina vazio">
-        <p>Música não encontrada.</p>
+        <p>{erro ?? 'Música não encontrada.'}</p>
         <Link to="/" className="botao">
           Voltar
         </Link>
@@ -109,13 +217,27 @@ export function EditarMusica() {
 
   return (
     <div className="pagina">
-      <Link to={editando && original ? `/musica/${original.id}` : '/'} className="voltar">
+      <Link
+        to={editando && original ? `/musica/${original.id}` : '/'}
+        className="voltar"
+        onClick={() => apagarRascunho(id)}
+      >
         <Icon name="chevronLeft" size={18} /> Cancelar
       </Link>
       <h1 className="title-1">{editando ? 'Editar música' : 'Adicionar música'}</h1>
       <p className="subtitulo">
         Copie a cifra do site que você usa e cole aqui. A gente separa os acordes e monta o violão e a sanfona.
       </p>
+
+      {restaurado && (
+        <p className="aviso-rascunho" role="status">
+          <Icon name="info" size={18} />
+          <span>Recuperamos o que você estava escrevendo e ainda não foi salvo.</span>
+          <button type="button" className="link-botao" onClick={descartarRascunho}>
+            Descartar
+          </button>
+        </p>
+      )}
 
       <form className="editar-grade" onSubmit={salvar} noValidate>
         <div className="card">
@@ -267,8 +389,8 @@ export function EditarMusica() {
             </p>
           )}
 
-          <button type="submit" className="botao botao-primario botao-grande">
-            {editando ? 'Salvar alterações' : 'Salvar e abrir música'}
+          <button type="submit" className="botao botao-primario botao-grande" disabled={salvando}>
+            {salvando ? 'Salvando…' : editando ? 'Salvar alterações' : 'Salvar e abrir música'}
           </button>
           {editando && (
             <button type="button" className="botao botao-perigo" onClick={apagar}>

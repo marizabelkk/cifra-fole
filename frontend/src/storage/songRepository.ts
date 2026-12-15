@@ -1,10 +1,12 @@
 /**
  * Músicas salvas.
  *
- * Fase 1: localStorage. Fase 2: a mesma interface passa a chamar a API do
+ * Sem login: localStorage (fase 1). Com login: a mesma interface chama a API do
  * Spring Boot (GET/POST/PUT/DELETE /api/musicas). As telas só conhecem
  * `SongRepository`, então a troca não muda nada nelas.
  */
+import { ApiError, api, json } from './api';
+import { conformeSessao } from './conformeSessao';
 import { EXAMPLE_SONG } from './exampleSong';
 
 export interface Song {
@@ -125,4 +127,37 @@ export class LocalStorageSongRepository implements SongRepository {
   }
 }
 
-export const songRepository: SongRepository = new LocalStorageSongRepository();
+/** Fase 2: as músicas da conta, em /api/musicas. */
+export class ApiSongRepository implements SongRepository {
+  listar(): Promise<Song[]> {
+    return api<Song[]>('/api/musicas');
+  }
+
+  async buscar(id: string): Promise<Song | null> {
+    try {
+      return await api<Song>(`/api/musicas/${encodeURIComponent(id)}`);
+    } catch (e) {
+      // 404: não existe (ou é de outra conta); 400: id que não é da API (ex.: do aparelho).
+      if (e instanceof ApiError && (e.status === 404 || e.status === 400)) return null;
+      throw e;
+    }
+  }
+
+  criar(input: SongInput): Promise<Song> {
+    return api<Song>('/api/musicas', json('POST', input));
+  }
+
+  atualizar(id: string, changes: Partial<SongInput>): Promise<Song> {
+    return api<Song>(`/api/musicas/${encodeURIComponent(id)}`, json('PUT', changes));
+  }
+
+  async apagar(id: string): Promise<void> {
+    await api<void>(`/api/musicas/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  }
+}
+
+/** Com login, as músicas da conta; sem login, as do aparelho. */
+export const songRepository: SongRepository = conformeSessao<SongRepository>(
+  new LocalStorageSongRepository(),
+  new ApiSongRepository(),
+);

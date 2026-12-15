@@ -32,11 +32,17 @@ export function Musica() {
 
   useEffect(() => {
     let alive = true;
-    songRepository.buscar(id).then((s) => {
-      if (!alive) return;
-      setSong(s);
-      if (s) songRepository.atualizar(s.id, { abertaEm: new Date().toISOString() });
-    });
+    songRepository
+      .buscar(id)
+      .then((s) => {
+        if (!alive) return;
+        setSong(s);
+        // Só para a ordem da lista: se falhar (sem rede), não atrapalha.
+        if (s) songRepository.atualizar(s.id, { abertaEm: new Date().toISOString() }).catch(() => {});
+      })
+      .catch(() => {
+        if (alive) setSong(null);
+      });
     return () => {
       alive = false;
     };
@@ -154,7 +160,7 @@ function MusicaAberta({ song }: { song: Song }) {
   const transpor = (delta: number) => {
     const next = wrap(semitones + delta);
     setSemitones(next);
-    songRepository.atualizar(song.id, { transposicao: next });
+    songRepository.atualizar(song.id, { transposicao: next }).catch(() => {});
   };
 
   const atualOriginal = atual !== null ? (ocorrencias[atual]?.original ?? null) : null;

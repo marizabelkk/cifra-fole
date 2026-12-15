@@ -32,9 +32,13 @@ export function Biblioteca() {
   const [songs, setSongs] = useState<Song[] | null>(null);
   const [busca, setBusca] = useState('');
   const [filtro, setFiltro] = useState(TODAS);
+  const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
-    songRepository.listar().then(setSongs);
+    songRepository
+      .listar()
+      .then(setSongs)
+      .catch((e: Error) => setErro(e.message));
   }, []);
 
   const estilos = useMemo(
@@ -53,8 +57,12 @@ export function Biblioteca() {
   }, [songs, busca, filtro]);
 
   const toggleFavorita = async (song: Song) => {
-    const atualizada = await songRepository.atualizar(song.id, { favorita: !song.favorita });
-    setSongs((list) => list?.map((s) => (s.id === song.id ? atualizada : s)) ?? null);
+    try {
+      const atualizada = await songRepository.atualizar(song.id, { favorita: !song.favorita });
+      setSongs((list) => list?.map((s) => (s.id === song.id ? atualizada : s)) ?? null);
+    } catch (e) {
+      setErro((e as Error).message);
+    }
   };
 
   const favoritas = songs?.filter((s) => s.favorita).length ?? 0;
@@ -114,6 +122,12 @@ export function Biblioteca() {
             ),
           )}
         </div>
+
+        {erro && (
+          <p className="erro" role="alert">
+            {erro}
+          </p>
+        )}
 
         {songs !== null && visiveis.length === 0 && (
           <div className="vazio">

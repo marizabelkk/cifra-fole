@@ -9,12 +9,14 @@
  * Antes da correção do violão, a chave era só o nome e não havia `instrumento`; essas
  * correções antigas são da sanfona e são migradas na primeira leitura, sem perder nada.
  *
- * Fase 1: localStorage. Fase 2: a mesma interface pode chamar a API. As telas
- * só conhecem `CorrecoesRepository`.
+ * Sem login: localStorage. Com login: a mesma interface chama a API (/api/correcoes).
+ * As telas só conhecem `CorrecoesRepository`.
  */
 import type { AccordionCorrection } from '../music/accordion';
 import { chordKey } from '../music/chords';
 import { normalizeGuitarCorrection, type GuitarCorrection } from '../music/guitar';
+import { ApiError, api, json } from './api';
+import { conformeSessao } from './conformeSessao';
 
 export type InstrumentoCorrecao = 'violao' | 'sanfona';
 
@@ -73,6 +75,16 @@ export function migrarCorrecoes(data: unknown): { correcoes: Record<string, Corr
   return { correcoes, migrou };
 }
 
+/** Só os campos do desenho, no formato guardado (igual no aparelho e na API). */
+function desenho(instrumento: InstrumentoCorrecao, correcao: AccordionCorrection | GuitarCorrection) {
+  if (instrumento === 'violao') return normalizeGuitarCorrection(correcao as GuitarCorrection);
+  const c = correcao as AccordionCorrection;
+  return {
+    baixos: c.baixos.map((b) => ({ row: b.row, note: b.note })),
+    teclas: [...new Set(c.teclas)].sort((a, b) => a - b),
+  };
+}
+
 export class LocalStorageCorrecoesRepository implements CorrecoesRepository {
   constructor(private storage: Storage = window.localStorage) {}
 
@@ -111,19 +123,12 @@ export class LocalStorageCorrecoesRepository implements CorrecoesRepository {
     correcao: AccordionCorrection | GuitarCorrection,
   ): Promise<Correcao> {
     const data = this.read();
-    const base = { simbolo: chaveAcorde(simbolo), atualizadaEm: new Date().toISOString() };
-    let salva: Correcao;
-    if (instrumento === 'violao') {
-      salva = { instrumento, ...base, ...normalizeGuitarCorrection(correcao as GuitarCorrection) };
-    } else {
-      const c = correcao as AccordionCorrection;
-      salva = {
-        instrumento,
-        ...base,
-        baixos: c.baixos.map((b) => ({ row: b.row, note: b.note })),
-        teclas: [...new Set(c.teclas)].sort((a, b) => a - b),
-      };
-    }
+    const salva = {
+      instrumento,
+      simbolo: chaveAcorde(simbolo),
+      atualizadaEm: new Date().toISOString(),
+      ...desenho(instrumento, correcao),
+    } as Correcao;
     data[chaveCorrecao(instrumento, simbolo)] = salva;
     this.write(data);
     return salva;
@@ -136,4 +141,43 @@ export class LocalStorageCorrecoesRepository implements CorrecoesRepository {
   }
 }
 
-export const correcoesRepository: CorrecoesRepository = new LocalStorageCorrecoesRepository();
+const caminho = (instrumento: InstrumentoCorrecao, simbolo: string) =>
+  `/api/correcoes/${instrumento}?simbolo=${encodeURIComponent(chaveAcorde(simbolo))}`;
+
+/** Fase 2: as correções da conta, em /api/correcoes. O formato é o mesmo do aparelho. */
+export class ApiCorrecoesRepository implements CorrecoesRepository {
+  listar(): Promise<Correcao[]> {
+    return api<Correcao[]>('/api/correcoes');
+  }
+
+  buscar(instrumento: 'sanfona', simbolo: string): Promise<CorrecaoSanfona | null>;
+  buscar(instrumento: 'violao', simbolo: string): Promise<CorrecaoViolao | null>;
+  async buscar(instrumento: InstrumentoCorrecao, simbolo: string): Promise<Correcao | null> {
+    try {
+      return await api<Correcao>(caminho(instrumento, simbolo));
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return null;
+      throw e;
+    }
+  }
+
+  salvar(instrumento: 'sanfona', simbolo: string, correcao: AccordionCorrection): Promise<CorrecaoSanfona>;
+  salvar(instrumento: 'violao', simbolo: string, correcao: GuitarCorrection): Promise<CorrecaoViolao>;
+  salvar(
+    instrumento: InstrumentoCorrecao,
+    simbolo: string,
+    correcao: AccordionCorrection | GuitarCorrection,
+  ): Promise<Correcao> {
+    return api<Correcao>(caminho(instrumento, simbolo), json('PUT', desenho(instrumento, correcao)));
+  }
+
+  async apagar(instrumento: InstrumentoCorrecao, simbolo: string): Promise<void> {
+    await api<void>(caminho(instrumento, simbolo), { method: 'DELETE' });
+  }
+}
+
+/** Com login, as da conta; sem login, as do aparelho. */
+export const correcoesRepository: CorrecoesRepository = conformeSessao<CorrecoesRepository>(
+  new LocalStorageCorrecoesRepository(),
+  new ApiCorrecoesRepository(),
+);

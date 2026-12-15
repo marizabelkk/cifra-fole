@@ -37,11 +37,15 @@ export function Acordes() {
 
   useEffect(() => {
     let vivo = true;
-    Promise.all([songRepository.listar(), acordesRepository.listar()]).then(([lista, marcados]) => {
-      if (!vivo) return;
-      setSongs(lista);
-      setSabidos(new Set(marcados));
-    });
+    Promise.all([songRepository.listar(), acordesRepository.listar()])
+      .then(([lista, marcados]) => {
+        if (!vivo) return;
+        setSongs(lista);
+        setSabidos(new Set(marcados));
+      })
+      .catch(() => {
+        if (vivo) setSongs([]);
+      });
     return () => {
       vivo = false;
     };

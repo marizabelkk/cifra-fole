@@ -1,6 +1,11 @@
-/** Cabeçalho do app, igual em todas as páginas: logo, abas, tema e "Nova música". */
-import { Link, NavLink } from 'react-router-dom';
+/**
+ * Cabeçalho do app, igual em todas as páginas: logo, abas, tema, "Nova música" e a conta
+ * ("Entrar" sem login; inicial do nome e "Sair" com login).
+ */
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useSettings } from '../app/settings';
+import { sair } from '../storage/api';
+import { useUsuario } from '../storage/sessao';
 import { Icon } from './Icon';
 
 export function Logo() {
@@ -15,9 +20,46 @@ export function Logo() {
 }
 
 const ABAS = [
-  { to: '/', texto: 'Minhas músicas', end: true },
-  { to: '/acordes', texto: 'Acordes', end: false },
+  { to: '/', texto: 'Minhas músicas', curto: 'Músicas', end: true },
+  { to: '/acordes', texto: 'Acordes', curto: 'Acordes', end: false },
 ];
+
+/** Primeira letra do nome (ou do e-mail), maiúscula. */
+export function inicial(nome: string, email = ''): string {
+  const letra = [...(nome.trim() || email.trim())][0] ?? '?';
+  return letra.toLocaleUpperCase('pt-BR');
+}
+
+function Conta() {
+  const usuario = useUsuario();
+  const navigate = useNavigate();
+  const { pathname, search } = useLocation();
+  if (!usuario) {
+    const voltar = pathname === '/' ? '' : `?voltar=${encodeURIComponent(pathname + search)}`;
+    return (
+      <Link to={`/entrar${voltar}`} className="botao conta-botao" aria-label="Entrar">
+        <Icon name="user" size={18} className="mostra-celular" />
+        <span className="esconde-celular">Entrar</span>
+      </Link>
+    );
+  }
+  const sairDaConta = async () => {
+    await sair();
+    navigate('/');
+  };
+  return (
+    <div className="conta">
+      <span className="avatar" title={`${usuario.nome} (${usuario.email})`} aria-hidden="true">
+        {inicial(usuario.nome, usuario.email)}
+      </span>
+      <span className="sr-only">Conectado como {usuario.nome}.</span>
+      <button type="button" className="botao conta-botao" onClick={sairDaConta} aria-label="Sair">
+        <Icon name="logout" size={18} className="mostra-celular" />
+        <span className="esconde-celular">Sair</span>
+      </button>
+    </div>
+  );
+}
 
 export function Cabecalho() {
   const { theme, toggleTheme } = useSettings();
@@ -27,8 +69,17 @@ export function Cabecalho() {
         <Logo />
         <nav className="topo-nav" aria-label="Principal">
           {ABAS.map((a) => (
-            <NavLink key={a.to} to={a.to} end={a.end} className="nav-link">
-              {a.texto}
+            <NavLink key={a.to} to={a.to} end={a.end} className="nav-link" aria-label={a.texto}>
+              {a.curto === a.texto ? (
+                a.texto
+              ) : (
+                <>
+                  <span className="esconde-celular">{a.texto}</span>
+                  <span className="mostra-celular" aria-hidden="true">
+                    {a.curto}
+                  </span>
+                </>
+              )}
             </NavLink>
           ))}
         </nav>
@@ -49,6 +100,7 @@ export function Cabecalho() {
             <Icon name="plus" size={18} />
             <span className="esconde-celular">Nova música</span>
           </Link>
+          <Conta />
         </div>
       </div>
     </header>
