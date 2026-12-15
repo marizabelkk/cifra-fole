@@ -158,9 +158,37 @@ class YoutubeApiTest extends DadosTest {
 		buscar(ana, "asa").andExpect(jsonPath("$.codigo").value("youtube_indisponivel"));
 	}
 
+	private ResultActions buscarSemLogin(String ip, String q) throws Exception {
+		return mvc.perform(get("/api/youtube/busca").param("q", q).with(r -> {
+			r.setRemoteAddr(ip);
+			return r;
+		}));
+	}
+
 	@Test
-	void soComLoginEComConsulta() throws Exception {
-		mvc.perform(get("/api/youtube/busca").param("q", "asa")).andExpect(status().isUnauthorized());
+	void semLoginSao10PorIpEComLogin30() throws Exception {
+		for (int i = 0; i < 10; i++) buscarSemLogin("10.9.0.1", "sem login " + i).andExpect(status().isOk());
+		buscarSemLogin("10.9.0.1", "sem login 10").andExpect(status().isTooManyRequests())
+				.andExpect(jsonPath("$.codigo").value("limite_buscas"));
+		buscarSemLogin("10.9.0.1", "sem login 3").andExpect(status().isOk()); // do cache
+		buscarSemLogin("10.9.0.2", "sem login 10").andExpect(status().isOk()); // outro IP
+
+		Sessao ana = novaConta("Ana");
+		for (int i = 0; i < 30; i++) buscar(ana, "com login " + i).andExpect(status().isOk());
+		buscar(ana, "com login 30").andExpect(status().isTooManyRequests());
+	}
+
+	@Test
+	void tokenInvalidoContinuaSendoRecusado() throws Exception {
+		// O front precisa do 401 para renovar o token, em vez de cair no limite de quem não entrou.
+		mvc.perform(get("/api/youtube/busca").param("q", "asa").header("Authorization", "Bearer invalido"))
+				.andExpect(status().isUnauthorized());
+		assertThat(pedidos).isEmpty();
+	}
+
+	@Test
+	void precisaDaConsulta() throws Exception {
+		mvc.perform(get("/api/youtube/busca")).andExpect(status().isBadRequest());
 		getComo(novaConta("Ana"), "/api/youtube/busca").andExpect(status().isBadRequest());
 		assertThat(pedidos).isEmpty();
 	}

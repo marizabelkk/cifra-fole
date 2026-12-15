@@ -1,5 +1,7 @@
 package br.com.cifrafole.youtube;
 
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.text.Normalizer;
 import java.time.Clock;
 import java.time.Duration;
@@ -8,6 +10,7 @@ import java.time.ZoneId;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -25,7 +28,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * Busca de vídeos gastando o mínimo da cota do YouTube (poucas buscas por dia para o app
- * inteiro): cache por consulta, limite por pessoa e, com a cota esgotada, nenhuma chamada
+ * inteiro): cache por consulta, limite por pessoa (ou por IP, sem login) e, com a cota esgotada, nenhuma chamada
  * até ela zerar.
  *
  * <p>Tudo em memória, como em LimiteTentativas: a API roda numa instância só, e reiniciar
@@ -48,6 +51,7 @@ class BuscaYoutubeService {
 
 	private final YoutubeClient youtube;
 	private final int buscasPorDia;
+	private final int buscasPorIp;
 	private final Duration validade;
 	private final Clock clock;
 
@@ -58,22 +62,33 @@ class BuscaYoutubeService {
 			return size() > MAX_CACHE;
 		}
 	};
-	private final Map<UUID, Deque<Instant>> buscas = new HashMap<>();
+	private final Map<String, Deque<Instant>> buscas = new HashMap<>();
 	private Instant semCotaAte = Instant.MIN;
 
 	@Autowired
 	BuscaYoutubeService(YoutubeClient youtube, CifrafoleProperties props) {
-		this(youtube, props.youtube().buscasPorDia(), props.youtube().cache(), Clock.systemUTC());
+		this(youtube, props.youtube().buscasPorDia(), props.youtube().buscasPorIp(), props.youtube().cache(), Clock.systemUTC());
 	}
 
-	BuscaYoutubeService(YoutubeClient youtube, int buscasPorDia, Duration validade, Clock clock) {
+	BuscaYoutubeService(YoutubeClient youtube, int buscasPorDia, int buscasPorIp, Duration validade, Clock clock) {
 		this.youtube = youtube;
 		this.buscasPorDia = buscasPorDia;
+		this.buscasPorIp = buscasPorIp;
 		this.validade = validade;
 		this.clock = clock;
 	}
 
-	List<VideoDto> buscar(UUID usuario, String q) {
+	List<VideoDto> comLogin(UUID usuario, String q) {
+		return buscar("usuario:" + usuario, buscasPorDia,
+				"Você já fez " + buscasPorDia + " buscas nas últimas 24 horas. Cole o link manualmente.", q);
+	}
+
+	List<VideoDto> semLogin(String ip, String q) {
+		return buscar("ip:" + rede(ip), buscasPorIp, "Sem conta, são " + buscasPorIp
+				+ " buscas a cada 24 horas. Entre na sua conta para buscar mais, ou cole o link manualmente.", q);
+	}
+
+	private List<VideoDto> buscar(String quem, int limite, String mensagemLimite, String q) {
 		String consulta = q.replaceAll("[\\s\\p{Cc}]+", " ").strip();
 		if (consulta.length() < CONSULTA_MIN || consulta.length() > CONSULTA_MAX) {
 			throw new ApiException(HttpStatus.BAD_REQUEST, Erros.DADOS_INVALIDOS,
@@ -87,7 +102,7 @@ class BuscaYoutubeService {
 			return guardado.comDuracoes() ? guardado.videos() : completar(chave, guardado.videos(), guardado.expira());
 		}
 		if (!youtube.configurado()) throw indisponivel();
-		reservar(usuario);
+		reservar(quem, limite, mensagemLimite);
 
 		List<VideoDto> videos;
 		try {
@@ -133,19 +148,30 @@ class BuscaYoutubeService {
 		return g;
 	}
 
-	/** Confere a cota e o limite da pessoa, e conta esta busca. */
-	private synchronized void reservar(UUID usuario) {
+	/** No IPv6, o mesmo aparelho troca de endereço dentro da rede: conta os 64 primeiros bits. */
+	static String rede(String ip) {
+		if (ip == null || !ip.contains(":")) return String.valueOf(ip);
+		try {
+			byte[] b = InetAddress.getByName(ip).getAddress(); // já é um endereço: não consulta DNS
+			return b.length == 16 ? HexFormat.of().formatHex(b, 0, 8) : ip;
+		}
+		catch (UnknownHostException e) {
+			return ip;
+		}
+	}
+
+	/** Confere a cota e o limite de quem pediu, e conta esta busca. */
+	private synchronized void reservar(String quem, int maximo, String mensagemLimite) {
 		Instant agora = clock.instant();
 		if (agora.isBefore(semCotaAte)) throw semCota();
-		Instant limite = agora.minus(DIA);
+		Instant inicio = agora.minus(DIA);
 		buscas.values().forEach(fila -> {
-			while (!fila.isEmpty() && !fila.peekFirst().isAfter(limite)) fila.pollFirst();
+			while (!fila.isEmpty() && !fila.peekFirst().isAfter(inicio)) fila.pollFirst();
 		});
 		buscas.values().removeIf(Deque::isEmpty);
-		Deque<Instant> fila = buscas.computeIfAbsent(usuario, u -> new ArrayDeque<>());
-		if (fila.size() >= buscasPorDia) {
-			throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, Erros.LIMITE_BUSCAS,
-					"Você já fez " + buscasPorDia + " buscas nas últimas 24 horas. Cole o link manualmente.");
+		Deque<Instant> fila = buscas.computeIfAbsent(quem, k -> new ArrayDeque<>());
+		if (fila.size() >= maximo) {
+			throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, Erros.LIMITE_BUSCAS, mensagemLimite);
 		}
 		fila.addLast(agora);
 	}

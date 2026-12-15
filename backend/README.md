@@ -83,7 +83,7 @@ Nunca há stack trace nem detalhe interno na resposta.
 | `corpo_grande_demais` | 413 | Corpo da requisição acima de 512 KB (3 MB em `/api/importar`) |
 | `tipo_nao_suportado` | 415 | Corpo que não é `application/json` |
 | `muitas_tentativas` | 429 | Passou do limite de tentativas de login ou cadastro (vem com `Retry-After`) |
-| `limite_buscas` | 429 | A pessoa passou de 30 buscas de vídeo em 24 horas |
+| `limite_buscas` | 429 | Passou do limite de buscas de vídeo em 24 horas (30 com login, 10 por IP sem login) |
 | `cota_youtube` | 503 | Cota diária de buscas do YouTube esgotada |
 | `youtube_indisponivel` | 503 | Sem `YOUTUBE_API_KEY`, ou o YouTube não respondeu |
 | `erro_interno` | 500 | Erro inesperado (fica no log do servidor) |
@@ -291,12 +291,15 @@ GET /api/youtube/busca?q=Meu xote Fulano
         "duracao": "4:12"}]
 ```
 
-- Só com login; `q` de 2 a 200 caracteres. Só vídeos que podem tocar fora do YouTube.
+- Com ou sem login; `q` de 2 a 200 caracteres. Só vídeos que podem tocar fora do YouTube.
 - Cada busca nova usa uma `search.list` (cota pequena, cerca de 100 por dia para o app todo) e
   uma `videos.list` para as durações dos 5 vídeos (cota geral). Se a das durações falhar, os
   vídeos vêm com `duracao: null`, e a próxima consulta igual tenta só ela de novo.
 - **Cache** de 7 dias (até 500 consultas), sem diferenciar maiúsculas, acentos e espaços.
-- **Limite** de 30 buscas novas por pessoa em 24 horas; as do cache não contam.
+- **Limite** em 24 horas: 30 buscas novas por pessoa com login; 10 por IP sem login (no IPv6,
+  por rede /64). As do cache não contam. Um token inválido dá 401, para o front renovar.
+- O IP vem do cabeçalho em `CABECALHO_IP` (padrão `X-Forwarded-For`; na Render,
+  `CF-Connecting-IP`).
 - **Cota esgotada**: `cota_youtube`, sem chamar o YouTube até a meia-noite do Pacífico. O que
   está no cache continua funcionando.
 - Cache e contagens ficam em memória e zeram quando a API reinicia.

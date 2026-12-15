@@ -159,6 +159,14 @@ export async function api<T>(caminho: string, init: RequestInit = {}): Promise<T
   return corpoDe<T>(res);
 }
 
+/** Chamada que vale com ou sem login: manda o token só se houver sessão. */
+export async function apiAberta<T>(caminho: string): Promise<T> {
+  if (sessaoAtual()) return api<T>(caminho);
+  const res = await enviar(caminho);
+  if (!res.ok) throw await erroDe(res);
+  return corpoDe<T>(res);
+}
+
 /** Corpo JSON para `api()`. */
 export function json(metodo: 'POST' | 'PUT', corpo: unknown): RequestInit {
   return { method: metodo, body: JSON.stringify(corpo) };

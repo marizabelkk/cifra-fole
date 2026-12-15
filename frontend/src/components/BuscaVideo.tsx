@@ -1,12 +1,11 @@
 /**
- * Sugestões de vídeo ao adicionar ou editar uma música. Com login, busca pela API e mostra até
- * 5 cards: tocar no card escolhe o vídeo, e o play abre a prévia no player. Sem login, abre a
- * busca no site do YouTube.
+ * Sugestões de vídeo ao adicionar ou editar uma música, com ou sem login. Mostra até 5 cards:
+ * tocar no card escolhe o vídeo, e o play abre a prévia no player. Se a busca falhar (cota,
+ * limite, servidor), oferece procurar no site do YouTube.
  */
 import { useState, type ReactNode } from 'react';
 import { useMediaQuery } from '../app/hooks';
 import { ApiError } from '../storage/api';
-import { useUsuario } from '../storage/sessao';
 import { buscarVideos, consultaDaMusica, youtubeSearchUrl, type VideoSugerido } from '../video/buscaYoutube';
 import { Icon } from './Icon';
 import { PlayerVideo } from './PlayerVideo';
@@ -27,12 +26,11 @@ type Estado =
   | { tipo: 'parado' }
   | { tipo: 'carregando' }
   | { tipo: 'pronto'; videos: VideoSugerido[] }
-  | { tipo: 'erro'; mensagem: string };
+  | { tipo: 'erro'; mensagem: string; consulta: string };
 
 const ignorar = () => {};
 
 export function BuscaVideo({ titulo, artista, escolhido, onEscolher, children, ajuda }: Props) {
-  const logado = useUsuario() !== null;
   const celular = useMediaQuery('(max-width: 899px)');
   const [estado, setEstado] = useState<Estado>({ tipo: 'parado' });
   const [previa, setPrevia] = useState<string | null>(null);
@@ -47,7 +45,7 @@ export function BuscaVideo({ titulo, artista, escolhido, onEscolher, children, a
       setEstado({ tipo: 'pronto', videos: await buscarVideos(consulta) });
     } catch (e) {
       const mensagem = e instanceof ApiError ? e.message : 'Não foi possível buscar vídeos agora.';
-      setEstado({ tipo: 'erro', mensagem });
+      setEstado({ tipo: 'erro', mensagem, consulta });
     }
   };
 
@@ -61,20 +59,9 @@ export function BuscaVideo({ titulo, artista, escolhido, onEscolher, children, a
     <div className="busca-video">
       <div className="busca-video-acao">
         {children}
-        {logado ? (
-          <button type="button" className="botao" onClick={buscar} disabled={!consulta || carregando}>
-            <Icon name="search" size={18} /> {carregando ? 'Buscando…' : 'Buscar vídeo'}
-          </button>
-        ) : consulta ? (
-          <a className="botao" href={youtubeSearchUrl(consulta)} target="_blank" rel="noopener noreferrer">
-            <Icon name="external" size={18} /> Procurar no YouTube
-            <span className="sr-only"> (abre em nova aba)</span>
-          </a>
-        ) : (
-          <button type="button" className="botao" disabled>
-            <Icon name="external" size={18} /> Procurar no YouTube
-          </button>
-        )}
+        <button type="button" className="botao" onClick={buscar} disabled={!consulta || carregando}>
+          <Icon name="search" size={18} /> {carregando ? 'Buscando…' : 'Buscar vídeo'}
+        </button>
       </div>
       {ajuda}
       {dica && <p className="dica">{dica}</p>}
@@ -90,9 +77,15 @@ export function BuscaVideo({ titulo, artista, escolhido, onEscolher, children, a
         )}
       </div>
       {estado.tipo === 'erro' && (
-        <p className="erro-campo" role="alert">
-          {estado.mensagem}
-        </p>
+        <div className="busca-video-erro">
+          <p className="erro-campo" role="alert">
+            {estado.mensagem}
+          </p>
+          <a className="botao" href={youtubeSearchUrl(estado.consulta)} target="_blank" rel="noopener noreferrer">
+            <Icon name="external" size={18} /> Procurar no YouTube
+            <span className="sr-only"> (abre em nova aba)</span>
+          </a>
+        </div>
       )}
 
       {estado.tipo === 'pronto' && estado.videos.length > 0 && (

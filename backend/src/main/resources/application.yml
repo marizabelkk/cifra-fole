@@ -22,6 +22,11 @@ server:
   # Atrás do proxy do deploy, o IP do cliente vem do X-Forwarded-For. O Tomcat só aceita
   # esse cabeçalho vindo de proxies da rede interna, então um cliente não consegue forjar.
   forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      # Cabeçalho com o IP do cliente. Na Render (que fica atrás da Cloudflare), use
+      # CF-Connecting-IP: no X-Forwarded-For o último IP público é o da própria Cloudflare.
+      remote-ip-header: ${CABECALHO_IP:X-Forwarded-For}
   error:
     include-stacktrace: never
     include-message: never
@@ -51,5 +56,6 @@ cifrafole:
   # Sugestão de vídeos. Sem a chave, só a busca fica indisponível.
   youtube:
     chave: ${YOUTUBE_API_KEY:}
-    buscas-por-dia: 30
+    buscas-por-dia: 30 # por pessoa, com login
+    buscas-por-ip: 10 # sem login
     cache: 7d

@@ -108,13 +108,18 @@ describe('com login', () => {
 
   it.each([
     ['cota_youtube', 503, 'Busca de vídeos indisponível hoje. Cole o link manualmente.'],
+    ['youtube_indisponivel', 503, 'Não foi possível buscar vídeos agora. Cole o link manualmente.'],
     ['limite_buscas', 429, 'Você já fez 30 buscas nas últimas 24 horas. Cole o link manualmente.'],
-  ])('%s: mostra a mensagem e o campo continua valendo', async (codigo, status, mensagem) => {
+  ])('%s: mostra a mensagem, o campo continua valendo e oferece o site do YouTube', async (codigo, status, mensagem) => {
     comBusca(() => ({ status, body: { codigo, mensagem } }));
     abrir();
     await buscar();
     expect(await screen.findByRole('alert')).toHaveTextContent(mensagem);
     expect(screen.getByLabelText(/Link do YouTube/)).toBeEnabled();
+    const link = screen.getByRole('link', { name: /Procurar no YouTube/ });
+    expect(link).toHaveAttribute('href', 'https://www.youtube.com/results?search_query=Meu%20xote%20Z%C3%A9%20%26%20Cia');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
   it('erro de rede: mostra a mensagem e deixa tentar de novo', async () => {
@@ -133,16 +138,27 @@ describe('com login', () => {
   });
 });
 
-it('sem login, abre a busca do YouTube em nova aba e não chama a API', async () => {
-  const { fetchMock } = fakeApi({});
-  abrir();
-  expect(screen.getByRole('button', { name: 'Procurar no YouTube' })).toBeDisabled();
-  await userEvent.type(screen.getByLabelText('Nome da música'), 'Meu xote');
-  await userEvent.type(screen.getByLabelText('Artista'), 'Zé & Cia');
-  const link = screen.getByRole('link', { name: /Procurar no YouTube/ });
-  expect(link).toHaveAttribute('href', 'https://www.youtube.com/results?search_query=Meu%20xote%20Z%C3%A9%20%26%20Cia');
-  expect(link).toHaveAttribute('target', '_blank');
-  expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-  expect(screen.queryByRole('button', { name: 'Buscar vídeo' })).toBeNull();
-  expect(fetchMock).not.toHaveBeenCalled();
+describe('sem login', () => {
+  it('busca igual, sem mandar token, e escolher preenche o link', async () => {
+    const { chamadas } = fakeApi({ 'GET /api/youtube/busca': () => ({ status: 200, body: VIDEOS }) });
+    abrir();
+    expect(screen.getByRole('button', { name: 'Buscar vídeo' })).toBeDisabled();
+    expect(screen.queryByText('Procurar no YouTube')).toBeNull();
+    await buscar();
+    await userEvent.click(await screen.findByRole('button', { name: /Canal A/ }));
+    expect(screen.getByLabelText(/Link do YouTube/)).toHaveValue('https://youtu.be/dQw4w9WgXcQ');
+    expect(chamadas).toHaveLength(1);
+    expect(chamadas[0].auth).toBeNull();
+    expect(screen.queryByText('Procurar no YouTube')).toBeNull();
+  });
+
+  it('no limite, mostra o convite para entrar e a saída para o YouTube', async () => {
+    const mensagem =
+      'Sem conta, são 10 buscas a cada 24 horas. Entre na sua conta para buscar mais, ou cole o link manualmente.';
+    fakeApi({ 'GET /api/youtube/busca': () => ({ status: 429, body: { codigo: 'limite_buscas', mensagem } }) });
+    abrir();
+    await buscar();
+    expect(await screen.findByRole('alert')).toHaveTextContent(mensagem);
+    expect(screen.getByRole('link', { name: /Procurar no YouTube/ })).toBeInTheDocument();
+  });
 });

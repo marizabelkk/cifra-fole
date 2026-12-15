@@ -54,13 +54,15 @@ public record CifrafoleProperties(
 	/**
 	 * @param chave        YOUTUBE_API_KEY; vazia, a API sobe e só a busca fica indisponível
 	 * @param url          endereço da API do YouTube (trocado nos testes)
-	 * @param buscasPorDia buscas novas por pessoa em 24 horas (as do cache não contam)
+	 * @param buscasPorDia buscas novas por pessoa com login em 24 horas (as do cache não contam)
+	 * @param buscasPorIp  o mesmo, por IP, para quem não entrou
 	 * @param cache        por quanto tempo um resultado é reaproveitado
 	 */
 	public record Youtube(
 			@DefaultValue("") @NotNull String chave,
 			@DefaultValue("https://www.googleapis.com/youtube/v3") @NotNull String url,
 			@DefaultValue("30") @Positive int buscasPorDia,
+			@DefaultValue("10") @Positive int buscasPorIp,
 			@DefaultValue("7d") @NotNull Duration cache) {
 	}
 }

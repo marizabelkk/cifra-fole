@@ -1,5 +1,5 @@
-/** Sugestão de vídeos do YouTube: pela API do app (com login) ou abrindo o site (sem login). */
-import { api } from '../storage/api';
+/** Sugestão de vídeos do YouTube pela API do app. O limite de buscas é menor sem login. */
+import { apiAberta } from '../storage/api';
 
 export interface VideoSugerido {
   youtubeId: string;
@@ -21,7 +21,8 @@ export function consultaDaMusica(titulo: string, artista: string): string {
 }
 
 export const buscarVideos = (consulta: string) =>
-  api<VideoSugerido[]>(`/api/youtube/busca?q=${encodeURIComponent(consulta)}`);
+  apiAberta<VideoSugerido[]>(`/api/youtube/busca?q=${encodeURIComponent(consulta)}`);
 
+/** Busca no site do YouTube: a saída quando a do app não está disponível. */
 export const youtubeSearchUrl = (consulta: string) =>
   `https://www.youtube.com/results?search_query=${encodeURIComponent(consulta)}`;

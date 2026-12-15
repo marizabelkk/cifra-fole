@@ -26,7 +26,8 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 /**
  * Segurança da API: sem sessão nem cookies (o front manda o access token no cabeçalho
  * Authorization), CORS só para o domínio do front, e tudo fechado por padrão.
- * Rotas públicas: health check e /api/auth/* (cadastro, login, renovar, sair).
+ * Rotas públicas: health check, /api/auth/* (cadastro, login, renovar, sair) e a busca de
+ * vídeos, que sem login tem um limite menor, por IP.
  */
 @Configuration
 @EnableScheduling
@@ -53,6 +54,7 @@ public class SecurityConfig {
 						.requestMatchers("/actuator/health", "/error").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/auth/cadastro", "/api/auth/login",
 								"/api/auth/renovar", "/api/auth/sair").permitAll()
+						.requestMatchers(HttpMethod.GET, "/api/youtube/busca").permitAll()
 						.anyRequest().authenticated())
 				.oauth2ResourceServer(o -> o
 						.jwt(Customizer.withDefaults())
