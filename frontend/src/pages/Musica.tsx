@@ -1,6 +1,7 @@
 /** Música aberta: cifra, acordes, transposição, tamanho da letra, rolagem e painel do acorde. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { AreaComCartao } from '../components/CartaoAcorde';
 import { Cifra } from '../components/Cifra';
 import { Icon } from '../components/Icon';
 import { PainelAcorde } from '../components/PainelAcorde';
@@ -321,7 +322,9 @@ function MusicaAberta({ song }: { song: Song }) {
             </div>
           )}
           <p className="cifra-dica">Toque num acorde ou aperte play: o painel acompanha a música.</p>
-          <Cifra sheet={sheet} display={display} atual={atual} onSelect={selecionar} />
+          <AreaComCartao instrumento={instrumento} basses={basses}>
+            <Cifra sheet={sheet} display={display} atual={atual} onSelect={selecionar} />
+          </AreaComCartao>
         </article>
 
         {selectedShown && !isMobile && (

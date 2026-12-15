@@ -43,6 +43,7 @@ function ChordLine({
           className={'cifra-acorde' + (isSelected ? ' is-selected' : '')}
           aria-pressed={isSelected}
           aria-label={`Acorde ${p.text}`}
+          data-acorde={p.text}
           onClick={() => onSelect(index)}
         >
           {/* Na folha fica "Db"/"F#" (e não ♭/♯): os símbolos podem não existir na

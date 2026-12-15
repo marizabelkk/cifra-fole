@@ -715,6 +715,90 @@ select.campo {
   height: 0.8em;
 }
 
+/* Cartão do acorde ao passar o mouse (a posição vem do componente) */
+.balao-acorde {
+  position: absolute;
+  z-index: 25;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(420px, calc(100vw - 16px));
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--ink);
+  /* O mouse passa direto: o cartão não atrapalha os acordes de baixo. */
+  pointer-events: none;
+}
+.balao-seta {
+  position: absolute;
+  top: -7px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border: solid var(--primary);
+  border-width: 1px 0 0 1px;
+  background: var(--surface);
+  transform: rotate(45deg);
+}
+.balao-acorde.is-acima .balao-seta {
+  top: auto;
+  bottom: -7px;
+  transform: rotate(225deg);
+}
+.balao-topo {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-6);
+}
+.balao-nome {
+  font-size: 22px;
+}
+.balao-dica,
+.balao-rotulo,
+.balao-teclas {
+  font: var(--text-body-sm);
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+.balao-desc {
+  font: var(--text-body-sm);
+  color: var(--ink-muted);
+}
+.balao-violao {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+}
+.balao-violao .diagrama-violao {
+  width: auto;
+  height: 122px;
+}
+.balao-tablatura {
+  font-size: 16px;
+  font-weight: 700;
+}
+.balao-sanfona {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+}
+.balao-mao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.balao-mao .teclado {
+  width: 220px;
+}
+.balao-texto {
+  margin-top: var(--space-2);
+  font: var(--text-label);
+}
+
 /* Painel lateral */
 .painel {
   display: flex;
